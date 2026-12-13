@@ -489,6 +489,10 @@ public partial class MainWindow : Window
                 case "annotation_undo":
                     _overlayWindow?.UndoLastAnnotation();
                     break;
+                case "annotation_erase_index":
+                    if (cmd.Payload is not null && int.TryParse(cmd.Payload.GetValueOrDefault("index"), out var eraseIdx))
+                        _overlayWindow?.RemoveStrokeAt(eraseIdx);
+                    break;
                 case "annotation_redo":
                     _overlayWindow?.RedoLastAnnotation();
                     break;

@@ -3,6 +3,11 @@ package com.nextpad.client.ui
 import android.content.Context
 import android.view.MotionEvent
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -56,6 +61,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -299,6 +305,10 @@ fun NextPadApp(
                         client = client,
                         isFullDisplay = isFullDisplay,
                         onToggleFullDisplay = { isFullDisplay = !isFullDisplay },
+                        onGoToConnect = {
+                            isFullDisplay = false
+                            selectedTab = NavTab.CONNECT
+                        },
                         tr = ::tr
                     )
 
@@ -576,11 +586,15 @@ private fun DisplayScreen(
     client: NextPadClient,
     isFullDisplay: Boolean,
     onToggleFullDisplay: () -> Unit,
+    onGoToConnect: () -> Unit,
     tr: (String) -> String
 ) {
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
     var annotateMode by remember { mutableStateOf(false) }
-    var showAnnotateDock by remember { mutableStateOf(true) }
+    var showAnnotateDock by remember { mutableStateOf(false) }
+    var pinAnnotateDock by remember { mutableStateOf(false) }
+    var isActivelyDrawing by remember { mutableStateOf(false) }
+    var fillScreen by remember { mutableStateOf(true) }
     var frozen by remember { mutableStateOf(false) }
     var showKeyboardDialog by remember { mutableStateOf(false) }
     var stylusInRange by remember { mutableStateOf(false) }
@@ -597,8 +611,19 @@ private fun DisplayScreen(
 
     fun colorToHex(c: Color): String = "#%06X".format(0xFFFFFF and c.toArgb())
 
+    fun toolBadge(tool: DrawTool): Pair<String, String> = when (tool) {
+        DrawTool.PEN -> "✒️" to "Pen"
+        DrawTool.HIGHLIGHTER -> "🖍️" to "Highlight"
+        DrawTool.LINE -> "／" to "Line"
+        DrawTool.ARROW -> "↗" to "Arrow"
+        DrawTool.RECTANGLE -> "▭" to "Rect"
+        DrawTool.ELLIPSE -> "◯" to "Circle"
+        DrawTool.LASER -> "🔴" to "Laser"
+        DrawTool.ERASER -> "⌫" to "Eraser"
+    }
+
     fun eraseNear(nx: Float, ny: Float) {
-        val threshold = 0.035f
+        val threshold = 0.04f
         val idx = annotationStrokes.indexOfLast { stroke ->
             stroke.points.any { pt ->
                 val dx = pt.x - nx
@@ -608,7 +633,7 @@ private fun DisplayScreen(
         }
         if (idx >= 0) {
             annotationRedo.add(annotationStrokes.removeAt(idx))
-            client.sendControlCommand("annotation_undo")
+            client.sendControlCommand("annotation_erase_index", mapOf("index" to idx.toString()))
         }
     }
 
@@ -643,9 +668,16 @@ private fun DisplayScreen(
                         selected = annotateMode,
                         onClick = {
                             annotateMode = !annotateMode
-                            if (annotateMode) showAnnotateDock = true
+                            showAnnotateDock = annotateMode
                         },
-                        label = { Text(tr("annotate")) }
+                        label = { Text("✒️ ${tr("annotate")}") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = !fillScreen,
+                        onClick = { fillScreen = !fillScreen },
+                        label = { Text(if (fillScreen) "Fill" else "Fit") }
                     )
                 }
                 item {
@@ -666,324 +698,484 @@ private fun DisplayScreen(
             }
         }
 
-        // Interactive Stream Surface + Live Pro Annotation Canvas + Floating Fullscreen/Annotate Controls
+        // OUTER CONTAINER: NO pointerInteropFilter here so ALL floating buttons receive clicks 100% reliably!
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
-                .onSizeChanged { boxSize = it }
-                .pointerInteropFilter { event ->
-                    if (boxSize.width <= 0 || boxSize.height <= 0) {
-                        return@pointerInteropFilter true
-                    }
+        ) {
+            // LAYER 1 (Bottom): Dedicated Interactive Stream & Drawing Touch Surface
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { boxSize = it }
+                    .pointerInteropFilter { event ->
+                        if (boxSize.width <= 0 || boxSize.height <= 0) {
+                            return@pointerInteropFilter true
+                        }
 
-                    val nx = InputProcessor.clampNormalized(event.x / boxSize.width.toFloat())
-                    val ny = InputProcessor.clampNormalized(event.y / boxSize.height.toFloat())
-                    val toolType = event.getToolType(0)
-                    val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
-                    val isFinger = toolType == MotionEvent.TOOL_TYPE_FINGER
+                        val nx = InputProcessor.clampNormalized(event.x / boxSize.width.toFloat())
+                        val ny = InputProcessor.clampNormalized(event.y / boxSize.height.toFloat())
+                        val toolType = event.getToolType(0)
+                        val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+                        val isFinger = toolType == MotionEvent.TOOL_TYPE_FINGER
 
-                    if (isStylus) {
-                        stylusInRange = event.actionMasked != MotionEvent.ACTION_UP &&
-                            event.actionMasked != MotionEvent.ACTION_CANCEL &&
-                            event.actionMasked != MotionEvent.ACTION_HOVER_EXIT
-                    }
+                        if (isStylus) {
+                            stylusInRange = event.actionMasked != MotionEvent.ACTION_UP &&
+                                event.actionMasked != MotionEvent.ACTION_CANCEL &&
+                                event.actionMasked != MotionEvent.ACTION_HOVER_EXIT
+                        }
 
-                    if (InputProcessor.shouldRejectPalm(settings.palmRejection, stylusInRange, isFinger)) {
-                        return@pointerInteropFilter true
-                    }
+                        if (InputProcessor.shouldRejectPalm(settings.palmRejection, stylusInRange, isFinger)) {
+                            return@pointerInteropFilter true
+                        }
 
-                    // Pro Annotate Studio (works offline on frozen/live frame AND syncs live to Windows Desktop Overlay)
-                    if (annotateMode) {
-                        val effectiveTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) DrawTool.ERASER else activeTool
-                        val hex = colorToHex(activeColor)
-                        val isFreehand = effectiveTool == DrawTool.PEN || effectiveTool == DrawTool.HIGHLIGHTER
-                        val opacity = if (effectiveTool == DrawTool.HIGHLIGHTER) 0.42f else 1.0f
-                        val sendSize = brushWidth * if (effectiveTool == DrawTool.HIGHLIGHTER) 2.6f else 1.0f
+                        // Pro Annotate Studio (works offline on frozen/live frame AND syncs live to Windows Desktop Overlay)
+                        if (annotateMode) {
+                            val effectiveTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) DrawTool.ERASER else activeTool
+                            val hex = colorToHex(activeColor)
+                            val isFreehand = effectiveTool == DrawTool.PEN || effectiveTool == DrawTool.HIGHLIGHTER
+                            val opacity = if (effectiveTool == DrawTool.HIGHLIGHTER) 0.42f else 1.0f
+                            val sendSize = brushWidth * if (effectiveTool == DrawTool.HIGHLIGHTER) 2.6f else 1.0f
 
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                annotationRedo.clear()
-                                livePoints = listOf(StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f)))
-                                lastSentX = nx
-                                lastSentY = ny
-                                when (effectiveTool) {
-                                    DrawTool.LASER -> client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
-                                    DrawTool.ERASER -> eraseNear(nx, ny)
-                                    DrawTool.PEN, DrawTool.HIGHLIGHTER -> client.sendControlCommand("annotation_begin")
-                                    else -> Unit
-                                }
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                when (effectiveTool) {
-                                    DrawTool.LASER -> {
-                                        livePoints = listOf(StrokePoint(nx, ny, 1f))
-                                        client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> {
+                                    isActivelyDrawing = true
+                                    // Auto-hide dock while drawing so user gets 100% unobstructed canvas!
+                                    if (!pinAnnotateDock && showAnnotateDock) {
+                                        showAnnotateDock = false
                                     }
-                                    DrawTool.ERASER -> eraseNear(nx, ny)
-                                    DrawTool.PEN, DrawTool.HIGHLIGHTER -> {
-                                        livePoints = livePoints + StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f))
-                                        if (lastSentX >= 0f) {
+                                    annotationRedo.clear()
+                                    livePoints = listOf(StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f)))
+                                    lastSentX = nx
+                                    lastSentY = ny
+                                    when (effectiveTool) {
+                                        DrawTool.LASER -> client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                                        DrawTool.ERASER -> eraseNear(nx, ny)
+                                        DrawTool.PEN, DrawTool.HIGHLIGHTER -> client.sendControlCommand("annotation_begin")
+                                        else -> Unit
+                                    }
+                                }
+                                MotionEvent.ACTION_MOVE -> {
+                                    when (effectiveTool) {
+                                        DrawTool.LASER -> {
+                                            livePoints = listOf(StrokePoint(nx, ny, 1f))
+                                            client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                                        }
+                                        DrawTool.ERASER -> eraseNear(nx, ny)
+                                        DrawTool.PEN, DrawTool.HIGHLIGHTER -> {
+                                            livePoints = livePoints + StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f))
+                                            if (lastSentX >= 0f) {
+                                                client.sendControlCommand(
+                                                    "annotation_line",
+                                                    mapOf(
+                                                        "x1" to lastSentX.toString(),
+                                                        "y1" to lastSentY.toString(),
+                                                        "x2" to nx.toString(),
+                                                        "y2" to ny.toString(),
+                                                        "color" to hex,
+                                                        "size" to sendSize.toString(),
+                                                        "opacity" to opacity.toString()
+                                                    )
+                                                )
+                                            }
+                                            lastSentX = nx
+                                            lastSentY = ny
+                                        }
+                                        else -> {
+                                            val start = livePoints.firstOrNull() ?: StrokePoint(nx, ny, 1f)
+                                            livePoints = listOf(start, StrokePoint(nx, ny, 1f))
+                                        }
+                                    }
+                                }
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                    isActivelyDrawing = false
+                                    if (livePoints.isNotEmpty() && effectiveTool != DrawTool.LASER && effectiveTool != DrawTool.ERASER) {
+                                        val stroke = DrawingStroke(
+                                            tool = effectiveTool,
+                                            colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
+                                            strokeWidth = brushWidth,
+                                            points = livePoints
+                                        )
+                                        annotationStrokes.add(stroke)
+                                        if (isFreehand) {
+                                            client.sendControlCommand("annotation_end")
+                                        } else {
+                                            val p1 = livePoints.first()
+                                            val p2 = livePoints.last()
+                                            val shapeName = when (effectiveTool) {
+                                                DrawTool.LINE -> "line"
+                                                DrawTool.ARROW -> "arrow"
+                                                DrawTool.RECTANGLE -> "rectangle"
+                                                DrawTool.ELLIPSE -> "ellipse"
+                                                else -> "line"
+                                            }
                                             client.sendControlCommand(
-                                                "annotation_line",
+                                                "annotation_shape",
                                                 mapOf(
-                                                    "x1" to lastSentX.toString(),
-                                                    "y1" to lastSentY.toString(),
-                                                    "x2" to nx.toString(),
-                                                    "y2" to ny.toString(),
+                                                    "shape" to shapeName,
+                                                    "x1" to p1.x.toString(),
+                                                    "y1" to p1.y.toString(),
+                                                    "x2" to p2.x.toString(),
+                                                    "y2" to p2.y.toString(),
                                                     "color" to hex,
                                                     "size" to sendSize.toString(),
-                                                    "opacity" to opacity.toString()
+                                                    "opacity" to "1.0"
                                                 )
                                             )
                                         }
-                                        lastSentX = nx
-                                        lastSentY = ny
                                     }
-                                    else -> {
-                                        // Shape preview: keep start point + current drag endpoint
-                                        val start = livePoints.firstOrNull() ?: StrokePoint(nx, ny, 1f)
-                                        livePoints = listOf(start, StrokePoint(nx, ny, 1f))
-                                    }
+                                    livePoints = emptyList()
+                                    lastSentX = -1f
+                                    lastSentY = -1f
                                 }
                             }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                if (livePoints.isNotEmpty() && effectiveTool != DrawTool.LASER && effectiveTool != DrawTool.ERASER) {
-                                    val stroke = DrawingStroke(
-                                        tool = effectiveTool,
-                                        colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
-                                        strokeWidth = brushWidth,
-                                        points = livePoints
-                                    )
-                                    annotationStrokes.add(stroke)
-                                    if (isFreehand) {
-                                        client.sendControlCommand("annotation_end")
-                                    } else {
-                                        val p1 = livePoints.first()
-                                        val p2 = livePoints.last()
-                                        val shapeName = when (effectiveTool) {
-                                            DrawTool.LINE -> "line"
-                                            DrawTool.ARROW -> "arrow"
-                                            DrawTool.RECTANGLE -> "rectangle"
-                                            DrawTool.ELLIPSE -> "ellipse"
-                                            else -> "line"
-                                        }
-                                        client.sendControlCommand(
-                                            "annotation_shape",
-                                            mapOf(
-                                                "shape" to shapeName,
-                                                "x1" to p1.x.toString(),
-                                                "y1" to p1.y.toString(),
-                                                "x2" to p2.x.toString(),
-                                                "y2" to p2.y.toString(),
-                                                "color" to hex,
-                                                "size" to sendSize.toString(),
-                                                "opacity" to "1.0"
-                                            )
-                                        )
-                                    }
-                                }
-                                livePoints = emptyList()
-                                lastSentX = -1f
-                                lastSentY = -1f
+                            return@pointerInteropFilter true
+                        }
+
+                        if (connState != ConnectionState.CONNECTED) {
+                            return@pointerInteropFilter true
+                        }
+
+                        if (isStylus) {
+                            val action = when (event.actionMasked) {
+                                MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_ENTER -> StylusAction.HOVER
+                                MotionEvent.ACTION_DOWN -> StylusAction.DOWN
+                                MotionEvent.ACTION_MOVE -> StylusAction.MOVE
+                                MotionEvent.ACTION_UP -> StylusAction.UP
+                                else -> StylusAction.CANCEL
+                            }
+                            val tiltRad = event.getAxisValue(MotionEvent.AXIS_TILT)
+                            val orientRad = event.getAxisValue(MotionEvent.AXIS_ORIENTATION)
+                            val (tiltX, tiltY) = InputProcessor.computeTiltDegrees(tiltRad, orientRad)
+                            val pressure = InputProcessor.applyPressureCurve(event.pressure, settings.pressureGamma)
+                            val stylusTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) StylusTool.ERASER else StylusTool.PEN
+                            val buttons: Short = if ((event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) 1 else 0
+
+                            client.sendStylus(
+                                StylusEventPacket(
+                                    action = action,
+                                    toolType = stylusTool,
+                                    buttons = buttons,
+                                    normX = nx,
+                                    normY = ny,
+                                    pressure = pressure,
+                                    tiltX = tiltX,
+                                    tiltY = tiltY,
+                                    orientation = Math.toDegrees(orientRad.toDouble()).toFloat(),
+                                    contactId = event.getPointerId(0) + 1,
+                                    capabilityFlags = 7
+                                )
+                            )
+                        } else {
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> client.sendPointer(
+                                    PointerEventPacket(PointerAction.BUTTON_DOWN, PointerButton.LEFT, nx, ny)
+                                )
+                                MotionEvent.ACTION_MOVE -> client.sendPointer(
+                                    PointerEventPacket(PointerAction.ABSOLUTE_MOVE, PointerButton.NONE, nx, ny)
+                                )
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> client.sendPointer(
+                                    PointerEventPacket(PointerAction.BUTTON_UP, PointerButton.LEFT, nx, ny)
+                                )
                             }
                         }
-                        return@pointerInteropFilter true
-                    }
-
-                    if (connState != ConnectionState.CONNECTED) {
-                        return@pointerInteropFilter true
-                    }
-
-                    if (isStylus) {
-                        val action = when (event.actionMasked) {
-                            MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_ENTER -> StylusAction.HOVER
-                            MotionEvent.ACTION_DOWN -> StylusAction.DOWN
-                            MotionEvent.ACTION_MOVE -> StylusAction.MOVE
-                            MotionEvent.ACTION_UP -> StylusAction.UP
-                            else -> StylusAction.CANCEL
-                        }
-                        val tiltRad = event.getAxisValue(MotionEvent.AXIS_TILT)
-                        val orientRad = event.getAxisValue(MotionEvent.AXIS_ORIENTATION)
-                        val (tiltX, tiltY) = InputProcessor.computeTiltDegrees(tiltRad, orientRad)
-                        val pressure = InputProcessor.applyPressureCurve(event.pressure, settings.pressureGamma)
-                        val stylusTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) StylusTool.ERASER else StylusTool.PEN
-                        val buttons: Short = if ((event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) 1 else 0
-
-                        client.sendStylus(
-                            StylusEventPacket(
-                                action = action,
-                                toolType = stylusTool,
-                                buttons = buttons,
-                                normX = nx,
-                                normY = ny,
-                                pressure = pressure,
-                                tiltX = tiltX,
-                                tiltY = tiltY,
-                                orientation = Math.toDegrees(orientRad.toDouble()).toFloat(),
-                                contactId = event.getPointerId(0) + 1,
-                                capabilityFlags = 7
-                            )
-                        )
-                    } else {
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> client.sendPointer(
-                                PointerEventPacket(PointerAction.BUTTON_DOWN, PointerButton.LEFT, nx, ny)
-                            )
-                            MotionEvent.ACTION_MOVE -> client.sendPointer(
-                                PointerEventPacket(PointerAction.ABSOLUTE_MOVE, PointerButton.NONE, nx, ny)
-                            )
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> client.sendPointer(
-                                PointerEventPacket(PointerAction.BUTTON_UP, PointerButton.LEFT, nx, ny)
-                            )
-                        }
-                    }
-                    true
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            if (latestFrame != null) {
-                Image(
-                    bitmap = latestFrame.asImageBitmap(),
-                    contentDescription = "Windows Display Stream",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.FillBounds
-                )
-            } else {
-                Text(
-                    if (connState == ConnectionState.CONNECTED) "Waiting for first frame..."
-                    else "Connect to Windows Host in the Connect tab to stream your display.",
-                    color = Color.LightGray,
-                    modifier = Modifier.padding(24.dp)
-                )
-            }
-
-            // Live Pro Annotation Overlay Canvas (renders strokes + shape previews over display)
-            if (annotationStrokes.isNotEmpty() || livePoints.isNotEmpty()) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val all = annotationStrokes + if (livePoints.isNotEmpty()) {
-                        listOf(
-                            DrawingStroke(
-                                tool = activeTool,
-                                colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
-                                strokeWidth = brushWidth,
-                                points = livePoints
-                            )
-                        )
-                    } else emptyList()
-
-                    all.forEach { stroke ->
-                        drawStrokeVector(stroke, opaqueEraser = false)
-                    }
-                }
-            }
-
-            // Floating Full Display Mini Pill (top-end)
-            if (isFullDisplay) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xCC0F172A))
-                        .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "${"%.0f".format(telemetry.fps)} FPS",
-                        color = Color(0xFF10B981),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 4.dp)
+                        true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                if (latestFrame != null) {
+                    Image(
+                        bitmap = latestFrame.asImageBitmap(),
+                        contentDescription = "Windows Display Stream",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = if (fillScreen) ContentScale.FillBounds else ContentScale.Fit
                     )
-                    TextButton(
-                        onClick = {
-                            annotateMode = !annotateMode
-                            if (annotateMode) showAnnotateDock = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            if (annotateMode) "✒️ ON" else tr("annotate"),
-                            color = if (annotateMode) Color(0xFF60A5FA) else Color.White,
-                            fontSize = 12.sp
-                        )
-                    }
-                    if (annotateMode) {
-                        TextButton(
-                            onClick = { showAnnotateDock = !showAnnotateDock },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(if (showAnnotateDock) "▼" else tr("tools"), color = Color.LightGray, fontSize = 12.sp)
+                }
+
+                // Live Pro Annotation Overlay Canvas (renders strokes + live shape previews over display)
+                if (annotationStrokes.isNotEmpty() || livePoints.isNotEmpty()) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val all = annotationStrokes + if (livePoints.isNotEmpty()) {
+                            listOf(
+                                DrawingStroke(
+                                    tool = activeTool,
+                                    colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
+                                    strokeWidth = brushWidth,
+                                    points = livePoints
+                                )
+                            )
+                        } else emptyList()
+
+                        all.forEach { stroke ->
+                            drawStrokeVector(stroke, opaqueEraser = false)
                         }
-                    }
-                    TextButton(
-                        onClick = onToggleFullDisplay,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                    ) {
-                        Icon(Icons.Default.FullscreenExit, contentDescription = tr("exit_full"), tint = Color.White, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(3.dp))
-                        Text(tr("exit_full"), color = Color.White, fontSize = 12.sp)
                     }
                 }
             }
 
-            // Floating Professional Annotation Studio Dock (bottom of Display when Annotate is active)
-            if (annotateMode && showAnnotateDock) {
+            // LAYER 2A: Guided Empty State (sits above input layer so button is clickable!)
+            if (latestFrame == null && !annotateMode) {
                 Card(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(10.dp)
-                        .fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
-                    shape = RoundedCornerShape(16.dp)
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
                 ) {
                     Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Row 1: All Professional Tools (Pen, Highlighter, Line, Arrow, Rectangle, Ellipse, Laser, Eraser)
+                        Text(
+                            if (connState == ConnectionState.CONNECTED) "Waiting for Windows frame..."
+                            else "Display Ready",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp
+                        )
+                        Text(
+                            if (connState == ConnectionState.CONNECTED) "Your Windows monitor stream will appear here momentarily."
+                            else "Connect to your Windows PC via USB or Wi-Fi to mirror or extend your desktop — or tap Annotate to sketch right now.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (connState != ConnectionState.CONNECTED) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = onGoToConnect) { Text(tr("nav_connect")) }
+                                OutlinedButton(onClick = {
+                                    annotateMode = true
+                                    showAnnotateDock = true
+                                }) { Text("✒️ ${tr("annotate")}") }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // LAYER 2B: Floating Full Display Mini Pill (top-end, fades away while actively drawing)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = isFullDisplay && !isActivelyDrawing,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+            ) {
+                Surface(
+                    color = Color(0xD80F172A),
+                    shape = RoundedCornerShape(999.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6694A3B8))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "${"%.0f".format(telemetry.fps)} FPS",
+                            color = Color(0xFF10B981),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                        TextButton(
+                            onClick = {
+                                annotateMode = !annotateMode
+                                showAnnotateDock = annotateMode
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (annotateMode) "✒️ ON" else tr("annotate"),
+                                color = if (annotateMode) Color(0xFF60A5FA) else Color.White,
+                                fontSize = 12.sp
+                            )
+                        }
+                        TextButton(
+                            onClick = onToggleFullDisplay,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Default.FullscreenExit, contentDescription = tr("exit_full"), tint = Color.White, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(3.dp))
+                            Text(tr("exit_full"), color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            // LAYER 2C: Compact Floating Quick Trigger Pill (appears cleanly when Annotate is ON & dock is hidden!)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = annotateMode && !showAnnotateDock && !isActivelyDrawing,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp)
+            ) {
+                Surface(
+                    color = Color(0xE00F172A),
+                    shape = RoundedCornerShape(999.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x6694A3B8)),
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Active Color + Tool Button -> Tap to expand Annotate Studio anytime
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable { showAnnotateDock = true }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(activeColor)
+                                    .border(1.5.dp, Color.White, CircleShape)
+                            )
+                            Text(
+                                "${toolBadge(activeTool).first} ${tr("tools")}",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        if (annotationStrokes.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    if (annotationStrokes.isNotEmpty()) {
+                                        annotationRedo.add(annotationStrokes.removeAt(annotationStrokes.lastIndex))
+                                        client.sendControlCommand("annotation_undo")
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                            ) {
+                                Text("↩", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        TextButton(
+                            onClick = {
+                                annotateMode = false
+                                showAnnotateDock = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("✕", color = Color(0xFFFCA5A5), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // LAYER 2D: Expandable Pro Annotation Studio Dock (auto-hides on draw unless pinned!)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = annotateMode && showAnnotateDock,
+                enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(10.dp)
+                    .fillMaxWidth()
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) { /* Consume stray touches on dock so they never draw behind it */ },
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 12.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Row 1: All 8 Professional Tools with icons & labels
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(DrawTool.entries) { tool ->
+                                val (icon, name) = toolBadge(tool)
                                 FilterChip(
                                     selected = activeTool == tool,
                                     onClick = { activeTool = tool },
-                                    label = {
-                                        Text(
-                                            tool.name.lowercase().replaceFirstChar { it.uppercase() },
-                                            fontSize = 11.sp
-                                        )
-                                    }
+                                    label = { Text("$icon $name", fontSize = 12.sp) }
                                 )
                             }
                         }
 
-                        // Row 2: 8-Color Palette + Undo / Redo / Clear / Save PNG
+                        // Row 2: 8 Color Swatches (32dp touch targets with active check)
                         LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(SettingsRepository.whiteboardPalette) { col ->
+                                val selected = activeColor == col
                                 Box(
                                     modifier = Modifier
-                                        .size(26.dp)
+                                        .size(32.dp)
                                         .clip(CircleShape)
                                         .background(col)
                                         .border(
-                                            if (activeColor == col) 3.dp else 1.dp,
-                                            MaterialTheme.colorScheme.primary,
+                                            if (selected) 3.dp else 1.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else Color.Gray,
                                             CircleShape
                                         )
-                                        .clickable { activeColor = col }
+                                        .clickable { activeColor = col },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (selected) {
+                                        Text(
+                                            "✓",
+                                            color = if (col == Color.White) Color.Black else Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Row 3: Live Visual Brush Size Preview + Slider
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size((brushWidth * 0.65f).coerceIn(4f, 22f).dp)
+                                        .clip(CircleShape)
+                                        .background(activeColor)
                                 )
                             }
+                            Text("${brushWidth.toInt()}px", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Slider(
+                                value = brushWidth,
+                                onValueChange = { brushWidth = it },
+                                valueRange = 2f..32f,
+                                modifier = Modifier.weight(1f).height(30.dp)
+                            )
+                        }
+
+                        // Row 4: Action Bar (Undo, Redo, Clear, Save PNG, Pin, Hide)
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             item {
                                 FilledTonalButton(
+                                    enabled = annotationStrokes.isNotEmpty(),
                                     onClick = {
                                         if (annotationStrokes.isNotEmpty()) {
                                             annotationRedo.add(annotationStrokes.removeAt(annotationStrokes.lastIndex))
@@ -991,10 +1183,11 @@ private fun DisplayScreen(
                                         }
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text(tr("undo"), fontSize = 11.sp) }
+                                ) { Text("↩ ${tr("undo")}", fontSize = 12.sp) }
                             }
                             item {
                                 FilledTonalButton(
+                                    enabled = annotationRedo.isNotEmpty(),
                                     onClick = {
                                         if (annotationRedo.isNotEmpty()) {
                                             annotationStrokes.add(annotationRedo.removeAt(annotationRedo.lastIndex))
@@ -1002,57 +1195,52 @@ private fun DisplayScreen(
                                         }
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text(tr("redo"), fontSize = 11.sp) }
+                                ) { Text("↪ ${tr("redo")}", fontSize = 12.sp) }
                             }
                             item {
                                 FilledTonalButton(
+                                    enabled = annotationStrokes.isNotEmpty(),
                                     onClick = {
                                         annotationStrokes.clear()
                                         annotationRedo.clear()
                                         client.sendControlCommand("annotation_clear")
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text(tr("clear"), fontSize = 11.sp) }
+                                ) { Text("🗑 ${tr("clear")}", fontSize = 12.sp) }
                             }
                             item {
                                 FilledTonalButton(
                                     onClick = {
-                                        val file = WhiteboardExporter.exportAnnotatedDisplayToPng(
-                                            context,
-                                            latestFrame,
-                                            annotationStrokes.toList()
-                                        )
-                                        Toast.makeText(context, "Saved PNG: ${file.name}", Toast.LENGTH_LONG).show()
+                                        runCatching {
+                                            val file = WhiteboardExporter.exportAnnotatedDisplayToPng(
+                                                context,
+                                                latestFrame,
+                                                annotationStrokes.toList()
+                                            )
+                                            Toast.makeText(context, "Saved PNG: ${file.name}", Toast.LENGTH_LONG).show()
+                                        }.onFailure { err ->
+                                            Toast.makeText(context, "Export failed: ${err.message}", Toast.LENGTH_LONG).show()
+                                        }
                                     },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text(tr("save_png"), fontSize = 11.sp) }
+                                ) { Text("💾 ${tr("save_png")}", fontSize = 12.sp) }
                             }
-                        }
-
-                        // Row 3: Brush Size Slider
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${brushWidth.toInt()}px", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            Slider(
-                                value = brushWidth,
-                                onValueChange = { brushWidth = it },
-                                valueRange = 2f..32f,
-                                modifier = Modifier.weight(1f).height(28.dp)
-                            )
-                            TextButton(
-                                onClick = { showAnnotateDock = false },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) { Text("Hide", fontSize = 11.sp) }
+                            item {
+                                FilterChip(
+                                    selected = pinAnnotateDock,
+                                    onClick = { pinAnnotateDock = !pinAnnotateDock },
+                                    label = { Text(if (pinAnnotateDock) "📌 Pinned" else "📌 Pin", fontSize = 11.sp) }
+                                )
+                            }
+                            item {
+                                OutlinedButton(
+                                    onClick = { showAnnotateDock = false },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("Hide", fontSize = 12.sp) }
+                            }
                         }
                     }
                 }
-            } else if (annotateMode && !isFullDisplay) {
-                FilledTonalButton(
-                    onClick = { showAnnotateDock = true },
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
-                ) { Text("✒️ ${tr("tools")}") }
             }
         }
     }

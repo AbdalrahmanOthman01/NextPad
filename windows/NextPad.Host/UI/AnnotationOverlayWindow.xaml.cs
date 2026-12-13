@@ -16,7 +16,7 @@ public partial class AnnotationOverlayWindow : Window
     private const int WS_EX_TOOLWINDOW = 0x00000080;
 
     private readonly DispatcherTimer _laserHideTimer;
-    private readonly Stack<List<UIElement>> _strokeGroups = new();
+    private readonly List<List<UIElement>> _strokeGroups = [];
     private readonly Stack<List<UIElement>> _redoGroups = new();
     private List<UIElement>? _activeStrokeGroup;
 
@@ -44,7 +44,7 @@ public partial class AnnotationOverlayWindow : Window
         Dispatcher.Invoke(() =>
         {
             _activeStrokeGroup = [];
-            _strokeGroups.Push(_activeStrokeGroup);
+            _strokeGroups.Add(_activeStrokeGroup);
             _redoGroups.Clear();
         });
     }
@@ -179,7 +179,7 @@ public partial class AnnotationOverlayWindow : Window
             {
                 _redoGroups.Clear();
                 foreach (var el in elements) AnnotationCanvas.Children.Add(el);
-                _strokeGroups.Push(elements);
+                _strokeGroups.Add(elements);
             }
         });
     }
@@ -189,7 +189,21 @@ public partial class AnnotationOverlayWindow : Window
         Dispatcher.Invoke(() =>
         {
             if (_strokeGroups.Count == 0) return;
-            var group = _strokeGroups.Pop();
+            var group = _strokeGroups[^1];
+            _strokeGroups.RemoveAt(_strokeGroups.Count - 1);
+            foreach (var el in group) AnnotationCanvas.Children.Remove(el);
+            _redoGroups.Push(group);
+            _activeStrokeGroup = null;
+        });
+    }
+
+    public void RemoveStrokeAt(int index)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (index < 0 || index >= _strokeGroups.Count) return;
+            var group = _strokeGroups[index];
+            _strokeGroups.RemoveAt(index);
             foreach (var el in group) AnnotationCanvas.Children.Remove(el);
             _redoGroups.Push(group);
             _activeStrokeGroup = null;
@@ -203,7 +217,7 @@ public partial class AnnotationOverlayWindow : Window
             if (_redoGroups.Count == 0) return;
             var group = _redoGroups.Pop();
             foreach (var el in group) AnnotationCanvas.Children.Add(el);
-            _strokeGroups.Push(group);
+            _strokeGroups.Add(group);
         });
     }
 
@@ -238,7 +252,7 @@ public partial class AnnotationOverlayWindow : Window
         if (standaloneGroup || _activeStrokeGroup is null)
         {
             var g = new List<UIElement> { el };
-            _strokeGroups.Push(g);
+            _strokeGroups.Add(g);
             _redoGroups.Clear();
             if (!standaloneGroup) _activeStrokeGroup = g;
         }
