@@ -1,0 +1,485 @@
+<Window x:Class="NextPad.Host.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NEXTPAD — Windows Host"
+        Width="1160" Height="740"
+        MinWidth="920" MinHeight="620"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Margin" Value="8,2"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="16,9"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="18"/>
+            <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootGrid">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar Navigation -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top" Margin="16,20,16,14">
+                    <TextBlock x:Name="BrandTitleText" Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="BrandSubtitleText" Text="Windows Host v1.0" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="10,6" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ConnectionStatusBadge" Text="Waiting for Device" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,16">
+                    <TextBlock x:Name="OfflineBadgeText" Text="100% Offline Ready" FontSize="11" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <Button x:Name="HostToggleButton" Style="{StaticResource PrimaryButtonStyle}" Content="Stop Host" Margin="0,10,0,0" Click="HostToggleButton_Click"/>
+                </StackPanel>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,6">
+                        <Button x:Name="NavHomeBtn" Style="{StaticResource NavButtonStyle}" Content="🏠  Home" Tag="Home" Click="NavButton_Click"/>
+                        <Button x:Name="NavDevicesBtn" Style="{StaticResource NavButtonStyle}" Content="📱  Devices" Tag="Devices" Click="NavButton_Click"/>
+                        <Button x:Name="NavDisplayBtn" Style="{StaticResource NavButtonStyle}" Content="🖥️  Display" Tag="Display" Click="NavButton_Click"/>
+                        <Button x:Name="NavInputBtn" Style="{StaticResource NavButtonStyle}" Content="✒️  Input" Tag="Input" Click="NavButton_Click"/>
+                        <Button x:Name="NavDrawingBtn" Style="{StaticResource NavButtonStyle}" Content="🎨  Drawing" Tag="Drawing" Click="NavButton_Click"/>
+                        <Button x:Name="NavDeckBtn" Style="{StaticResource NavButtonStyle}" Content="🎛️  Control Deck" Tag="ControlDeck" Click="NavButton_Click"/>
+                        <Button x:Name="NavPerfBtn" Style="{StaticResource NavButtonStyle}" Content="📊  Performance" Tag="Performance" Click="NavButton_Click"/>
+                        <Button x:Name="NavSettingsBtn" Style="{StaticResource NavButtonStyle}" Content="⚙️  Settings" Tag="Settings" Click="NavButton_Click"/>
+                        <Button x:Name="NavHelpBtn" Style="{StaticResource NavButtonStyle}" Content="❓  Help" Tag="Help" Click="NavButton_Click"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content Area -->
+        <Grid Grid.Column="1" Margin="24,20">
+            <!-- HOME PANEL -->
+            <ScrollViewer x:Name="PanelHome" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="HomeHeaderText" Text="Home" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+
+                    <!-- Pairing & Quick Connect Card -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock x:Name="PairingPinLabel" Text="Pairing PIN" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PairingPinValue" Text="000000" FontSize="38" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,6" FlowDirection="LeftToRight"/>
+                                <TextBlock x:Name="HostEndpointsText" Text="USB Tunnel: 127.0.0.1:47620  |  Local Wi-Fi: Detecting..." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FlowDirection="LeftToRight"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <Button x:Name="RegeneratePinBtn" Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Click="RegeneratePinBtn_Click" Margin="0,0,0,8"/>
+                                <Button x:Name="ScanUsbBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Scan USB / ADB" Click="ScanUsbBtn_Click"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Status Summary Cards -->
+                    <UniformGrid Columns="3" Margin="0,0,0,14">
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,10,0">
+                            <StackPanel>
+                                <TextBlock x:Name="CardUsbTitle" Text="USB / ADB Tunnel" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="UsbSummaryText" Text="Scanning..." FontSize="15" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="5,0,5,0">
+                            <StackPanel>
+                                <TextBlock x:Name="CardClientTitle" Text="Active Device" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="ActiveClientSummaryText" Text="None connected" FontSize="15" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}" Margin="10,0,0,0">
+                            <StackPanel>
+                                <TextBlock x:Name="CardVddTitle" Text="Virtual Display Driver" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="VddSummaryText" Text="Checking..." FontSize="14" FontWeight="SemiBold" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <!-- Quick Telemetry Preview -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Live Pipeline Health" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                            <UniformGrid Columns="4">
+                                <StackPanel>
+                                    <TextBlock Text="Measured FPS" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="HomeFpsText" Text="0.0 FPS" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Capture + Encode" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="HomeCapEncText" Text="0.0 ms" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Transport RTT" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="HomeRttText" Text="0.0 ms" FontSize="20" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Windows Ink Pen" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    <TextBlock x:Name="HomeInkText" Text="Ready" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- DEVICES PANEL -->
+            <ScrollViewer x:Name="PanelDevices" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="DevicesHeaderText" Text="Devices" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="USB Connected Android Devices (ADB)" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Refresh USB" HorizontalAlignment="Right" Click="ScanUsbBtn_Click"/>
+                            </DockPanel>
+                            <ListBox x:Name="UsbDevicesList" MinHeight="80" Background="{DynamicResource SurfaceAltBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock x:Name="TrustedDevicesLabel" Text="Trusted Devices" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button x:Name="RemoveDeviceBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Remove" HorizontalAlignment="Right" Click="RemoveDeviceBtn_Click"/>
+                            </DockPanel>
+                            <ListBox x:Name="TrustedDevicesList" MinHeight="140" Background="{DynamicResource SurfaceAltBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"/>
+                            <TextBlock x:Name="NoDevicesHint" Text="No paired devices yet." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- DISPLAY PANEL -->
+            <ScrollViewer x:Name="PanelDisplay" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="DisplayHeaderText" Text="Display" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock x:Name="MonitorSelectLabel" Text="Active Monitor" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button x:Name="RefreshMonitorsBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Refresh Monitors" HorizontalAlignment="Right" Click="RefreshMonitorsBtn_Click"/>
+                            </DockPanel>
+                            <ComboBox x:Name="MonitorCombo" Margin="0,0,0,14" SelectionChanged="MonitorCombo_SelectionChanged"/>
+
+                            <UniformGrid Columns="3" Margin="0,0,0,12">
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="Display Mode" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="DisplayModeCombo" SelectionChanged="DisplaySettingsChanged">
+                                        <ComboBoxItem Content="Screen Mirroring" Tag="mirror"/>
+                                        <ComboBoxItem Content="Extended Display" Tag="extended"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="5,0,5,0">
+                                    <TextBlock x:Name="TargetFpsLabel" Text="Target Refresh Rate" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="FpsCombo" SelectionChanged="DisplaySettingsChanged">
+                                        <ComboBoxItem Content="60 Hz" Tag="60"/>
+                                        <ComboBoxItem Content="90 Hz" Tag="90"/>
+                                        <ComboBoxItem Content="120 Hz" Tag="120"/>
+                                        <ComboBoxItem Content="144 Hz" Tag="144"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock x:Name="QualityPresetLabel" Text="Quality Preset" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="QualityCombo" SelectionChanged="DisplaySettingsChanged">
+                                        <ComboBoxItem Content="Low Latency (1280px, Q62)" Tag="LowLatency"/>
+                                        <ComboBoxItem Content="Balanced (1920px, Q74)" Tag="Balanced"/>
+                                        <ComboBoxItem Content="High Quality (2560px, Q86)" Tag="HighQuality"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Windows Virtual Display Driver (IddCx)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="VddDetailStatusText" Text="Checking driver status..." FontSize="13" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="VddRecommendationText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,12" TextWrapping="Wrap"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check Driver" Click="RecheckDriverBtn_Click" Margin="0,0,10,0"/>
+                                <Button Style="{StaticResource PrimaryButtonStyle}" Content="Open Windows Display Settings" Click="OpenDisplaySettingsBtn_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- INPUT PANEL -->
+            <ScrollViewer x:Name="PanelInput" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="InputHeaderText" Text="Input &amp; Stylus" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="StylusSettingsLabel" Text="Stylus &amp; Digital Ink" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="PalmRejectionCheck" Content="Palm Rejection (ignore touch while stylus is in range)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" Checked="InputSettingsChanged" Unchecked="InputSettingsChanged"/>
+                            <CheckBox x:Name="GesturesCheck" Content="Enable Multi-Touch Gestures (Pinch, 3-finger, 4-finger)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,14" Checked="InputSettingsChanged" Unchecked="InputSettingsChanged"/>
+
+                            <TextBlock x:Name="PressureGammaLabel" Text="Pressure Curve Gamma: 1.00" FontSize="13" Margin="0,0,0,4"/>
+                            <Slider x:Name="PressureGammaSlider" Minimum="0.4" Maximum="2.4" Value="1.0" TickFrequency="0.1" Margin="0,0,0,12" ValueChanged="InputSliderChanged"/>
+
+                            <TextBlock x:Name="SmoothingLabel" Text="Input Smoothing: 15%" FontSize="13" Margin="0,0,0,4"/>
+                            <Slider x:Name="SmoothingSlider" Minimum="0" Maximum="0.75" Value="0.15" TickFrequency="0.05" Margin="0,0,0,12" ValueChanged="InputSliderChanged"/>
+
+                            <TextBlock x:Name="PointerSensitivityLabel" Text="Pointer Sensitivity: 1.25x" FontSize="13" Margin="0,0,0,4"/>
+                            <Slider x:Name="PointerSensitivitySlider" Minimum="0.4" Maximum="3.0" Value="1.25" TickFrequency="0.1" ValueChanged="InputSliderChanged"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- DRAWING PANEL -->
+            <ScrollViewer x:Name="PanelDrawing" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="DrawingHeaderText" Text="Teaching &amp; Screen Annotation" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Desktop Annotation Overlay &amp; Presentation Tools" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="Draw live annotations or show a red laser pointer over any Windows application directly from the Android Drawing/Whiteboard screen." FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="ToggleOverlayBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Toggle Desktop Annotation Overlay" Click="ToggleOverlayBtn_Click" Margin="0,0,10,0"/>
+                                <Button x:Name="ClearOverlayBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Clear Annotations" Click="ClearOverlayBtn_Click" Margin="0,0,10,0"/>
+                                <Button x:Name="FreezeScreenBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Freeze Stream: OFF" Click="FreezeScreenBtn_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- CONTROL DECK PANEL -->
+            <ScrollViewer x:Name="PanelControlDeck" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="ControlDeckHeaderText" Text="Control Deck" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <TextBlock Text="Shortcut &amp; Macro Buttons" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="ExportDeckBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Export JSON" Click="ExportDeckBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="ImportDeckBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Import JSON" Click="ImportDeckBtn_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="NewBtnLabelBox" Padding="8" Margin="0,0,8,0" ToolTip="Button Label" Text="Build Project"/>
+                                <TextBox x:Name="NewBtnShortcutBox" Grid.Column="1" Padding="8" Margin="0,0,8,0" ToolTip="Shortcut e.g. Ctrl+Shift+B" Text="Ctrl+Shift+B"/>
+                                <Button x:Name="AddDeckBtn" Grid.Column="2" Style="{StaticResource PrimaryButtonStyle}" Content="Add Button" Click="AddDeckBtn_Click"/>
+                            </Grid>
+
+                            <ListBox x:Name="ControlDeckList" MinHeight="200" Background="{DynamicResource SurfaceAltBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Test Selected Shortcut" Click="TestDeckBtn_Click" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Delete Selected" Click="DeleteDeckBtn_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- PERFORMANCE PANEL -->
+            <ScrollViewer x:Name="PanelPerformance" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="PerformanceHeaderText" Text="Performance &amp; Diagnostics" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <UniformGrid Columns="3">
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Sustained FPS" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfFpsText" Text="0.0 / 60" FontSize="22" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,12">
+                                <TextBlock Text="Capture / Encode Latency" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfCapEncText" Text="0.0 ms / 0.0 ms" FontSize="20" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock Text="Transport RTT / Bitrate" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfRttBitrateText" Text="0.0 ms | 0 kbps" FontSize="20" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Dropped Frames" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfDroppedText" Text="0" FontSize="20" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Client Battery / Temp" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfBatteryText" Text="N/A" FontSize="20" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Refresh Rate Honesty Check" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="PerfHonestyText" Text="Idle" FontSize="16" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </UniformGrid>
+                    </Border>
+
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock x:Name="DiagnosticsLogsLabel" Text="Diagnostics &amp; Live Telemetry" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Button x:Name="ClearLogsBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Clear Logs" HorizontalAlignment="Right" Click="ClearLogsBtn_Click"/>
+                            </DockPanel>
+                            <TextBox x:Name="LogTextBox" IsReadOnly="True" VerticalScrollBarVisibility="Auto" Height="240"
+                                     Background="{DynamicResource SurfaceAltBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" FlowDirection="LeftToRight"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- SETTINGS PANEL -->
+            <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="SettingsHeaderText" Text="Settings" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock x:Name="LanguageLabel" Text="Language" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ComboBox x:Name="LanguageCombo" Margin="0,0,0,16" SelectionChanged="LanguageCombo_SelectionChanged"/>
+
+                            <TextBlock x:Name="ThemeLabel" Text="Appearance Theme" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ComboBox x:Name="ThemeCombo" Margin="0,0,0,16" SelectionChanged="ThemeCombo_SelectionChanged">
+                                <ComboBoxItem Content="System" Tag="System"/>
+                                <ComboBoxItem Content="Light" Tag="Light"/>
+                                <ComboBoxItem Content="Dark" Tag="Dark"/>
+                            </ComboBox>
+
+                            <TextBlock x:Name="TransportModeLabel" Text="Connection Transport" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ComboBox x:Name="TransportModeCombo" Margin="0,0,0,16" SelectionChanged="TransportModeCombo_SelectionChanged">
+                                <ComboBoxItem Content="Automatic (USB + Local Wi-Fi)" Tag="Auto"/>
+                                <ComboBoxItem Content="USB Only (No LAN Ports)" Tag="UsbOnly"/>
+                                <ComboBoxItem Content="Local Wi-Fi Only" Tag="WifiOnly"/>
+                            </ComboBox>
+
+                            <CheckBox x:Name="ClipboardSyncCheck" Content="Offline Clipboard Sync" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+
+                            <Button x:Name="RunOnboardingBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Launch Setup Wizard" HorizontalAlignment="Left" Click="RunOnboardingBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- HELP PANEL -->
+            <ScrollViewer x:Name="PanelHelp" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="HelpHeaderText" Text="Help &amp; Setup Guide" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="USB Quick Start (Recommended — Lowest Latency &amp; 100% Offline)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" LineHeight="22">
+                                1. On Android, enable Developer Options &gt; USB Debugging.<LineBreak/>
+                                2. Connect your Android phone/tablet to Windows using a USB data cable (not charge-only).<LineBreak/>
+                                3. Accept the USB Debugging authorization dialog on Android.<LineBreak/>
+                                4. Click "Scan USB / ADB" in NEXTPAD — the USB tunnel (127.0.0.1:47620) configures automatically.<LineBreak/>
+                                5. Open NEXTPAD on Android, select USB Mode, and enter the 6-digit Pairing PIN once.
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Extended Display (Virtual Monitor)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" LineHeight="22">
+                                Screen Mirroring works immediately with zero driver installation. To add a genuine Windows Extended Virtual Display, see docs/DRIVER_GUIDE.md and run driver/NextPadIdd/scripts/install-driver.ps1 as Administrator.
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Onboarding Overlay Modal -->
+        <Grid x:Name="OnboardingOverlay" Grid.ColumnSpan="2" Background="#CC000000" Visibility="Collapsed">
+            <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                    CornerRadius="16" Padding="28" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock x:Name="OnbTitleText" Text="Welcome to NEXTPAD" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="OnbBodyText" Text="Turn your Android device into a low-latency USB display, drawing tablet, whiteboard, and touchpad." TextWrapping="Wrap" Margin="0,10,0,16" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <TextBlock x:Name="OnbStep1Text" Text="1. Connect via USB (enable USB Debugging) or join the same local Wi-Fi." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="OnbStep2Text" Text="2. Open NextPad on Android and enter the 6-digit Pairing PIN." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="OnbStep3Text" Text="3. Choose Mirroring or install the optional Virtual Display Driver." TextWrapping="Wrap" Margin="0,0,0,20"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="OnbSkipBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Skip" Click="CloseOnboarding_Click" Margin="0,0,10,0"/>
+                        <Button x:Name="OnbStartBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Get Started" Click="CloseOnboarding_Click"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

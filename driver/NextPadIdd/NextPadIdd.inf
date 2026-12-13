@@ -1,0 +1,67 @@
+;
+; NextPadIdd.inf — NEXTPAD Windows Indirect Display Driver (UMDF 2.0 / IddCx)
+;
+
+[Version]
+Signature="$Windows NT$"
+Class=Display
+ClassGuid={4d36e968-e325-11ce-bfc1-08002be10318}
+Provider=%ManufacturerName%
+CatalogFile=NextPadIdd.cat
+DriverVer=01/01/2026,1.0.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NTamd64.10.0...18362
+
+[Standard.NTamd64.10.0...18362]
+%DeviceName%=NextPadIdd_Install, Root\NextPadIdd
+
+[NextPadIdd_Install.NT]
+CopyFiles=UMDriverCopy
+
+[NextPadIdd_Install.NT.HW]
+AddReg=NextPadIdd_Hardware_AddReg
+
+[NextPadIdd_Hardware_AddReg]
+HKR,"UpperFilters",0x00010000,"IndirectKmd"
+HKR,WUDF,"DeviceGroupId",,"NextPadIddGroup"
+
+[NextPadIdd_Install.NT.Services]
+AddService=WUDFRd,0x000001fa,WUDFRD_ServiceInstall
+
+[NextPadIdd_Install.NT.Wdf]
+UmdfService=NextPadIdd,NextPadIdd_UMDF_Install
+UmdfServiceOrder=NextPadIdd
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfHostProcessSharing=ProcessSharingDisabled
+
+[NextPadIdd_UMDF_Install]
+UmdfLibraryVersion=2.15.0
+ServiceBinary=%13%\NextPadIdd.dll
+UmdfExtensions=IddCx0104
+
+[WUDFRD_ServiceInstall]
+DisplayName=%WudfRdDisplayName%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\WUDFRd.sys
+
+[DestinationDirs]
+UMDriverCopy=13
+
+[UMDriverCopy]
+NextPadIdd.dll
+
+[SourceDisksNames]
+1=%DiskName%
+
+[SourceDisksFiles]
+NextPadIdd.dll=1
+
+[Strings]
+ManufacturerName="NEXTPAD Project"
+DiskName="NEXTPAD Virtual Display Driver Installation Media"
+WudfRdDisplayName="Windows Driver Foundation - User-mode Driver Framework Reflector"
+DeviceName="NEXTPAD Indirect Display Adapter"

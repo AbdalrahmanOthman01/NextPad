@@ -1,0 +1,35 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.iml
+
+# .NET / Windows Build Outputs
+windows/**/bin/
+windows/**/obj/
+windows/**/publish/
+*.pdb
+*.nupkg
+
+# Android / Gradle Build Outputs
+android/.gradle/
+android/local.properties
+android/build/
+android/app/build/
+android/captures/
+android/**/*.hprof
+*.keystore
+!android/app/debug.keystore
+
+# Driver Build Outputs
+driver/**/x64/
+driver/**/Debug/
+driver/**/Release/
+
+# Local artifacts / logs / compiled dist binaries (published via GitHub Releases & Actions)
+*.log
+dist/

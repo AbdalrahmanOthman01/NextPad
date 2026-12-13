@@ -1,0 +1,114 @@
+package com.nextpad.client
+
+import com.nextpad.client.input.InputProcessor
+import com.nextpad.client.model.StringsCatalog
+import com.nextpad.client.protocol.MessageType
+import com.nextpad.client.protocol.PairingCrypto
+import com.nextpad.client.protocol.PointerAction
+import com.nextpad.client.protocol.PointerButton
+import com.nextpad.client.protocol.PointerEventPacket
+import com.nextpad.client.protocol.ProtocolConstants
+import com.nextpad.client.protocol.ProtocolFrame
+import com.nextpad.client.protocol.StylusAction
+import com.nextpad.client.protocol.StylusEventPacket
+import com.nextpad.client.protocol.StylusTool
+import com.nextpad.client.protocol.VideoFramePacket
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class ProtocolAndInputTest {
+
+    @Test
+    fun protocolFrame_roundTrip_matchesWindowsWireFormat() {
+        val payload = """{"deviceId":"tab-1"}"""
+        val frame = ProtocolFrame.fromJson(MessageType.HELLO, payload)
+        val out = ByteArrayOutputStream()
+        ProtocolFrame.write(out, frame)
+
+        val bytes = out.toByteArray()
+        assertEquals('N'.code.toByte(), bytes[0])
+        assertEquals('P'.code.toByte(), bytes[1])
+        assertEquals('A'.code.toByte(), bytes[2])
+        assertEquals('D'.code.toByte(), bytes[3])
+        assertEquals(ProtocolConstants.VERSION, bytes[4])
+        assertEquals(MessageType.HELLO.id, bytes[5])
+
+        val parsed = ProtocolFrame.read(ByteArrayInputStream(bytes))
+        assertNotNull(parsed)
+        assertEquals(MessageType.HELLO, parsed!!.type)
+        assertEquals(payload, parsed.payloadAsUtf8())
+    }
+
+    @Test(expected = IOException::class)
+    fun protocolFrame_oversizedPayloadHeader_throwsIOException() {
+        val header = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+        header.put(ProtocolConstants.MAGIC)
+        header.put(ProtocolConstants.VERSION)
+        header.put(MessageType.VIDEO_FRAME.id)
+        header.putShort(0)
+        header.putInt(32 * 1024 * 1024) // > 16 MiB limit
+        ProtocolFrame.read(ByteArrayInputStream(header.array()))
+    }
+
+    @Test
+    fun binaryPackets_pointerStylusVideo_haveExactSizesAndFields() {
+        val ptr = PointerEventPacket(PointerAction.BUTTON_DOWN, PointerButton.LEFT, 0.25f, 0.75f, 2f, -3f, 1f)
+        val ptrBytes = ptr.toBytes()
+        assertEquals(24, ptrBytes.size)
+        assertEquals(PointerAction.BUTTON_DOWN, ptrBytes[0])
+        assertEquals(PointerButton.LEFT, ptrBytes[1])
+
+        val sty = StylusEventPacket(StylusAction.MOVE, StylusTool.PEN, 1, 0.5f, 0.5f, 0.9f, 10f, -5f, 45f, 3, 7)
+        val styBytes = sty.toBytes()
+        assertEquals(36, styBytes.size)
+        assertEquals(StylusAction.MOVE, styBytes[0])
+
+        val videoBuf = ByteBuffer.allocate(18 + 4).order(ByteOrder.LITTLE_ENDIAN)
+            .putLong(987654321L)
+            .putInt(12)
+            .putShort(1920)
+            .putShort(1080)
+            .put(1)
+            .put(1)
+            .put(byteArrayOf(1, 2, 3, 4))
+            .array()
+        val parsedVideo = VideoFramePacket.parse(videoBuf)
+        assertEquals(12, parsedVideo.sequenceNumber)
+        assertEquals(1920, parsedVideo.width)
+        assertEquals(1080, parsedVideo.height)
+        assertArrayEquals(byteArrayOf(1, 2, 3, 4), parsedVideo.encodedData)
+    }
+
+    @Test
+    fun pairingCrypto_hmacSha256_isDeterministic64HexChars() {
+        val proof1 = PairingCrypto.computeProofHex("123456", "abcdef0123456789")
+        val proof2 = PairingCrypto.computeProofHex("123456", "abcdef0123456789")
+        assertEquals(64, proof1.length)
+        assertEquals(proof1, proof2)
+    }
+
+    @Test
+    fun inputProcessor_pressureCurveAndPalmRejection() {
+        assertEquals(0f, InputProcessor.applyPressureCurve(0.01f, gamma = 1.0f, deadzone = 0.05f), 0.001f)
+        assertEquals(1f, InputProcessor.applyPressureCurve(1.0f, gamma = 2.0f, deadzone = 0.05f), 0.001f)
+        assertTrue(InputProcessor.shouldRejectPalm(true, isStylusInRange = true, isFingerTouch = true))
+        assertFalse(InputProcessor.shouldRejectPalm(true, isStylusInRange = true, isFingerTouch = false))
+    }
+
+    @Test
+    fun localization_arabicRtlAndEnglishLtr() {
+        assertTrue(StringsCatalog.isRtl("ar"))
+        assertFalse(StringsCatalog.isRtl("en"))
+        assertEquals("اتصال", StringsCatalog.t("ar", "nav_connect"))
+        assertEquals("Connect", StringsCatalog.t("en", "nav_connect"))
+    }
+}

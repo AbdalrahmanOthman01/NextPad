@@ -1,0 +1,24 @@
+<Window x:Class="NextPad.Host.UI.AnnotationOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NEXTPAD Annotation Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowState="Maximized">
+    <Grid>
+        <Canvas x:Name="AnnotationCanvas" Background="Transparent" IsHitTestVisible="False"/>
+        <Ellipse x:Name="LaserDot"
+                 Width="18" Height="18"
+                 Fill="#CCEF4444"
+                 Stroke="#FFFFFFFF"
+                 StrokeThickness="2"
+                 Visibility="Collapsed"
+                 HorizontalAlignment="Left"
+                 VerticalAlignment="Top"
+                 IsHitTestVisible="False"/>
+    </Grid>
+</Window>

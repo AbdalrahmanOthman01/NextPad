@@ -1,0 +1,667 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using NextPad.Core.Localization;
+using NextPad.Core.Models;
+using NextPad.Core.Protocol;
+using NextPad.Core.Services;
+using NextPad.Host.Services;
+
+namespace NextPad.Host.UI;
+
+public partial class MainWindow : Window
+{
+    private readonly JsonStore<AppSettings> _settingsStore;
+    private readonly AppSettings _settings;
+    private readonly VirtualDisplayService _displayService;
+    private readonly TelemetryTracker _telemetry;
+    private readonly ScreenCaptureService _captureService;
+    private readonly InputInjectionService _inputService;
+    private readonly AdbBridgeService _adbService;
+    private readonly TransportServerService _transportServer;
+    private readonly DispatcherTimer _uiTimer;
+    private readonly DispatcherTimer _usbTimer;
+    private AnnotationOverlayWindow? _overlayWindow;
+    private bool _isInitializing = true;
+    private TelemetryReportMessage? _lastClientTelemetry;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        var appDataDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "NextPad");
+        _settingsStore = new JsonStore<AppSettings>(Path.Combine(appDataDir, "settings.json"));
+        _settings = _settingsStore.Load();
+
+        _displayService = new VirtualDisplayService();
+        _telemetry = new TelemetryTracker();
+        _captureService = new ScreenCaptureService(_displayService, _telemetry);
+        _inputService = new InputInjectionService(_displayService);
+        _adbService = new AdbBridgeService(AppendLog);
+        _transportServer = new TransportServerService(
+            _settings,
+            SaveSettings,
+            _displayService,
+            _captureService,
+            _inputService,
+            _telemetry,
+            AppendLog);
+
+        _transportServer.ClientConnectionChanged += OnClientConnectionChanged;
+        _transportServer.ControlCommandReceived += OnControlCommandReceived;
+        _transportServer.ClientTelemetryReceived += t => _lastClientTelemetry = t;
+
+        InitializeControlsFromSettings();
+        ApplyLocalization();
+        App.ApplyTheme(_settings.Theme);
+
+        _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _uiTimer.Tick += (_, _) => UpdateTelemetryUi();
+        _uiTimer.Start();
+
+        _usbTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _usbTimer.Tick += async (_, _) => await ScanUsbDevicesAsync();
+        _usbTimer.Start();
+
+        Loaded += async (_, _) =>
+        {
+            _transportServer.Start();
+            PairingPinValue.Text = _transportServer.CurrentPin;
+            UpdateHostEndpoints();
+            RefreshMonitors();
+            RefreshDriverStatus();
+            RefreshTrustedDevicesList();
+            RefreshControlDeckList();
+            await ScanUsbDevicesAsync();
+            if (!_settings.OnboardingCompleted)
+                OnboardingOverlay.Visibility = Visibility.Visible;
+        };
+
+        Closing += (_, _) =>
+        {
+            _uiTimer.Stop();
+            _usbTimer.Stop();
+            _overlayWindow?.Close();
+            _transportServer.Dispose();
+            _inputService.Dispose();
+            SaveSettings();
+        };
+
+        _isInitializing = false;
+    }
+
+    private void InitializeControlsFromSettings()
+    {
+        LanguageCombo.ItemsSource = LocalizationCatalog.SupportedLanguages;
+        LanguageCombo.DisplayMemberPath = nameof(LanguageOption.NativeName);
+        LanguageCombo.SelectedItem = LocalizationCatalog.SupportedLanguages
+            .FirstOrDefault(l => l.Code.Equals(_settings.LanguageCode, StringComparison.OrdinalIgnoreCase))
+            ?? LocalizationCatalog.SupportedLanguages[0];
+
+        SelectComboByTag(ThemeCombo, _settings.Theme.ToString());
+        SelectComboByTag(TransportModeCombo, _settings.TransportMode.ToString());
+        SelectComboByTag(DisplayModeCombo, _settings.DisplayMode);
+        SelectComboByTag(FpsCombo, _settings.TargetFps.ToString());
+        SelectComboByTag(QualityCombo, _settings.QualityPreset.ToString());
+
+        PalmRejectionCheck.IsChecked = _settings.EnablePalmRejection;
+        GesturesCheck.IsChecked = _settings.EnableGestures;
+        ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
+        PressureGammaSlider.Value = _settings.PressureCurve.Gamma;
+        SmoothingSlider.Value = _settings.InputSmoothing;
+        PointerSensitivitySlider.Value = _settings.PointerSensitivity;
+        UpdateInputSliderLabels();
+    }
+
+    private static void SelectComboByTag(System.Windows.Controls.ComboBox combo, string tag)
+    {
+        foreach (var item in combo.Items)
+        {
+            if (item is ComboBoxItem cbi && string.Equals(cbi.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = cbi;
+                return;
+            }
+        }
+        if (combo.Items.Count > 0) combo.SelectedIndex = 0;
+    }
+
+    private void ApplyLocalization()
+    {
+        var lang = _settings.LanguageCode;
+        var isRtl = LocalizationCatalog.IsRtl(lang);
+        RootGrid.FlowDirection = isRtl ? System.Windows.FlowDirection.RightToLeft : System.Windows.FlowDirection.LeftToRight;
+
+        string T(string key) => LocalizationCatalog.Get(lang, key);
+
+        BrandTitleText.Text = T("AppTitle");
+        BrandSubtitleText.Text = T("AppSubtitle");
+        OfflineBadgeText.Text = T("OfflineReady");
+        NavHomeBtn.Content = $"🏠  {T("NavHome")}";
+        NavDevicesBtn.Content = $"📱  {T("NavDevices")}";
+        NavDisplayBtn.Content = $"🖥️  {T("NavDisplay")}";
+        NavInputBtn.Content = $"✒️  {T("NavInput")}";
+        NavDrawingBtn.Content = $"🎨  {T("NavDrawing")}";
+        NavDeckBtn.Content = $"🎛️  {T("NavControlDeck")}";
+        NavPerfBtn.Content = $"📊  {T("NavPerformance")}";
+        NavSettingsBtn.Content = $"⚙️  {T("NavSettings")}";
+        NavHelpBtn.Content = $"❓  {T("NavHelp")}";
+
+        HomeHeaderText.Text = T("NavHome");
+        DevicesHeaderText.Text = T("NavDevices");
+        DisplayHeaderText.Text = T("NavDisplay");
+        InputHeaderText.Text = T("NavInput");
+        DrawingHeaderText.Text = T("NavDrawing");
+        ControlDeckHeaderText.Text = T("NavControlDeck");
+        PerformanceHeaderText.Text = T("NavPerformance");
+        SettingsHeaderText.Text = T("NavSettings");
+        HelpHeaderText.Text = T("NavHelp");
+
+        PairingPinLabel.Text = T("PairingPin");
+        RegeneratePinBtn.Content = T("RegeneratePin");
+        CardUsbTitle.Text = T("UsbStatus");
+        CardVddTitle.Text = T("VirtualDisplay");
+        MonitorSelectLabel.Text = T("MonitorSelect");
+        RefreshMonitorsBtn.Content = T("RefreshMonitors");
+        TargetFpsLabel.Text = T("TargetFps");
+        QualityPresetLabel.Text = T("QualityPreset");
+        StylusSettingsLabel.Text = T("StylusSettings");
+        ToggleOverlayBtn.Content = T("ToggleOverlay");
+        ClearOverlayBtn.Content = T("ClearOverlay");
+        AddDeckBtn.Content = T("AddShortcut");
+        ExportDeckBtn.Content = T("ExportProfile");
+        ImportDeckBtn.Content = T("ImportProfile");
+        LanguageLabel.Text = T("Language");
+        ThemeLabel.Text = T("Theme");
+        TransportModeLabel.Text = T("TransportMode");
+        ClipboardSyncCheck.Content = T("ClipboardSync");
+        RunOnboardingBtn.Content = T("RunOnboarding");
+        TrustedDevicesLabel.Text = T("TrustedDevices");
+        RemoveDeviceBtn.Content = T("RemoveDevice");
+        NoDevicesHint.Text = T("NoDevices");
+        DiagnosticsLogsLabel.Text = T("DiagnosticsLogs");
+        ClearLogsBtn.Content = T("ClearLogs");
+        HostToggleButton.Content = _transportServer.IsRunning ? T("StopHost") : T("StartHost");
+
+        OnbTitleText.Text = T("OnboardingTitle");
+        OnbBodyText.Text = T("OnboardingBody");
+        OnbStep1Text.Text = T("OnboardingStep1");
+        OnbStep2Text.Text = T("OnboardingStep2");
+        OnbStep3Text.Text = T("OnboardingStep3");
+        OnbStartBtn.Content = T("GetStarted");
+        OnbSkipBtn.Content = T("Skip");
+    }
+
+    private void SaveSettings() => _settingsStore.Save(_settings);
+
+    private void AppendLog(string line)
+    {
+        var formatted = $"[{DateTime.Now:HH:mm:ss}] {line}";
+        Dispatcher.BeginInvoke(() =>
+        {
+            LogTextBox.AppendText(formatted + Environment.NewLine);
+            if (LogTextBox.Text.Length > 32000)
+                LogTextBox.Text = LogTextBox.Text[^20000..];
+            LogTextBox.ScrollToEnd();
+        });
+    }
+
+    private void UpdateHostEndpoints()
+    {
+        var lanIps = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(n => n.OperationalStatus == OperationalStatus.Up &&
+                        n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+            .Select(a => a.Address.ToString())
+            .Distinct()
+            .Take(2)
+            .ToList();
+
+        var wifiPart = _settings.TransportMode == TransportModePreference.UsbOnly
+            ? "Wi-Fi Disabled (USB-Only)"
+            : (lanIps.Count > 0 ? string.Join(", ", lanIps.Select(ip => $"{ip}:{_settings.TcpPort}")) : "No LAN IP");
+
+        HostEndpointsText.Text = $"USB Tunnel: 127.0.0.1:{_settings.TcpPort}  |  Local Wi-Fi: {wifiPart}";
+    }
+
+    private void RefreshMonitors()
+    {
+        var monitors = _displayService.EnumerateMonitors();
+        MonitorCombo.ItemsSource = monitors;
+        MonitorCombo.DisplayMemberPath = nameof(MonitorInfoDto.Name);
+        if (monitors.Count > 0)
+        {
+            var idx = Math.Clamp(_settings.SelectedMonitorIndex, 0, monitors.Count - 1);
+            MonitorCombo.SelectedIndex = idx;
+        }
+    }
+
+    private void RefreshDriverStatus()
+    {
+        var status = _displayService.CheckVirtualDisplayDriver();
+        VddSummaryText.Text = status.DriverInstalled ? "IddCx Driver Ready" : "Mirror Only (No IddCx)";
+        VddDetailStatusText.Text = status.DriverSummary;
+        VddRecommendationText.Text = status.Recommendation;
+    }
+
+    private void RefreshTrustedDevicesList()
+    {
+        TrustedDevicesList.Items.Clear();
+        foreach (var d in _settings.TrustedDevices)
+        {
+            var caps = d.SupportsStylus ? "Stylus" : "Touch";
+            TrustedDevicesList.Items.Add($"{d.DisplayName}  ({d.DeviceId})  |  {caps}  |  {d.MaxRefreshRate}Hz  |  Last: {d.LastSeenUtc.ToLocalTime():g}");
+        }
+        NoDevicesHint.Visibility = _settings.TrustedDevices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshControlDeckList()
+    {
+        ControlDeckList.Items.Clear();
+        var profile = _settings.ControlDecks.FirstOrDefault();
+        if (profile is null)
+        {
+            profile = ControlDeckProfile.CreateDefault();
+            _settings.ControlDecks.Add(profile);
+        }
+        foreach (var btn in profile.Buttons)
+        {
+            ControlDeckList.Items.Add($"{btn.Icon}  {btn.Label}   [{btn.Shortcut}]");
+        }
+    }
+
+    private async Task ScanUsbDevicesAsync()
+    {
+        if (!_adbService.IsAdbAvailable)
+        {
+            UsbSummaryText.Text = "ADB not found (install platform-tools for USB auto-tunnel)";
+            return;
+        }
+
+        var devices = await _adbService.ScanAndConfigureUsbTunnelsAsync(_settings.TcpPort);
+        Dispatcher.Invoke(() =>
+        {
+            UsbDevicesList.Items.Clear();
+            if (devices.Count == 0)
+            {
+                UsbSummaryText.Text = "ADB Ready — Connect USB cable";
+                UsbDevicesList.Items.Add("No Android USB devices detected.");
+            }
+            else
+            {
+                var readyCount = devices.Count(d => d.TunnelActive);
+                UsbSummaryText.Text = readyCount > 0
+                    ? $"{readyCount} USB device tunnel active"
+                    : $"{devices.Count} device(s) detected (check USB Debugging)";
+                foreach (var d in devices)
+                {
+                    var badge = d.TunnelActive ? "Tunnel Active" : d.State;
+                    UsbDevicesList.Items.Add($"{d.Model} ({d.Serial}) — {badge}");
+                }
+            }
+        });
+    }
+
+    private void OnClientConnectionChanged(ActiveClientInfo? info)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var lang = _settings.LanguageCode;
+            if (info is null)
+            {
+                ConnectionStatusBadge.Text = LocalizationCatalog.Get(lang, "StatusWaiting");
+                StatusDot.Fill = (System.Windows.Media.Brush)FindResource("WarningBrush");
+                ActiveClientSummaryText.Text = "None connected";
+            }
+            else
+            {
+                ConnectionStatusBadge.Text = $"{LocalizationCatalog.Get(lang, "StatusConnected")}: {info.DeviceName}";
+                StatusDot.Fill = (System.Windows.Media.Brush)FindResource("SuccessBrush");
+                var stylusInfo = info.Capabilities.SupportsStylus ? "Stylus Ready" : "Touch Only";
+                ActiveClientSummaryText.Text = $"{info.DeviceName} via {info.Transport} ({stylusInfo})";
+                PairingPinValue.Text = _transportServer.CurrentPin;
+                RefreshTrustedDevicesList();
+            }
+        });
+    }
+
+    private void OnControlCommandReceived(ControlCommandMessage cmd)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            switch (cmd.Command.ToLowerInvariant())
+            {
+                case "annotation_line":
+                    if (cmd.Payload is not null &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("x1"), out var x1) &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("y1"), out var y1) &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("x2"), out var x2) &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("y2"), out var y2))
+                    {
+                        EnsureOverlayVisible();
+                        var color = cmd.Payload.GetValueOrDefault("color", "#EF4444");
+                        double.TryParse(cmd.Payload.GetValueOrDefault("size", "4"), out var size);
+                        _overlayWindow?.AddLineSegment(x1, y1, x2, y2, color, size <= 0 ? 4 : size);
+                    }
+                    break;
+                case "laser":
+                    if (cmd.Payload is not null &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("x"), out var lx) &&
+                        double.TryParse(cmd.Payload.GetValueOrDefault("y"), out var ly))
+                    {
+                        EnsureOverlayVisible();
+                        _overlayWindow?.ShowLaser(lx, ly);
+                    }
+                    break;
+                case "annotation_clear":
+                    _overlayWindow?.ClearAnnotations();
+                    break;
+                case "clipboard_set":
+                    if (_settings.EnableClipboardSync &&
+                        cmd.Payload is not null &&
+                        cmd.Payload.TryGetValue("text", out var clipText))
+                    {
+                        try { System.Windows.Clipboard.SetText(clipText); } catch { }
+                    }
+                    break;
+            }
+        });
+    }
+
+    private void EnsureOverlayVisible()
+    {
+        if (_overlayWindow is null || !_overlayWindow.IsLoaded)
+        {
+            _overlayWindow = new AnnotationOverlayWindow();
+            _overlayWindow.Show();
+        }
+        else if (!_overlayWindow.IsVisible)
+        {
+            _overlayWindow.Show();
+        }
+    }
+
+    private void UpdateTelemetryUi()
+    {
+        var snap = _telemetry.GetSnapshot();
+        HomeFpsText.Text = $"{snap.MeasuredFps:0.0} FPS";
+        HomeCapEncText.Text = $"{snap.CaptureMs + snap.EncodeMs:0.1} ms";
+        HomeRttText.Text = $"{snap.TransportRttMs:0.1} ms";
+        HomeInkText.Text = _inputService.IsWindowsInkPenActive ? "Windows Ink Active" : "Ready (Auto)";
+
+        PerfFpsText.Text = $"{snap.MeasuredFps:0.0} / {snap.TargetFps} Hz";
+        PerfCapEncText.Text = $"{snap.CaptureMs:0.1} ms / {snap.EncodeMs:0.1} ms";
+        PerfRttBitrateText.Text = $"{snap.TransportRttMs:0.1} ms | {snap.BitrateKbps:0} kbps";
+        PerfDroppedText.Text = snap.DroppedFrames.ToString();
+
+        if (_lastClientTelemetry?.BatteryPercent is int bat)
+            PerfBatteryText.Text = $"{bat}% ({_lastClientTelemetry.TemperatureC?.ToString("0.0") ?? "--"} °C)";
+
+        PerfHonestyText.Text = _transportServer.ActiveClient is null
+            ? "Idle"
+            : snap.SustainingTargetFps
+                ? $"Sustaining {snap.TargetFps} Hz target"
+                : $"Below {snap.TargetFps} Hz target (measured {snap.MeasuredFps:0.0} FPS)";
+    }
+
+    private void NavButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string target) return;
+
+        PanelHome.Visibility = target == "Home" ? Visibility.Visible : Visibility.Collapsed;
+        PanelDevices.Visibility = target == "Devices" ? Visibility.Visible : Visibility.Collapsed;
+        PanelDisplay.Visibility = target == "Display" ? Visibility.Visible : Visibility.Collapsed;
+        PanelInput.Visibility = target == "Input" ? Visibility.Visible : Visibility.Collapsed;
+        PanelDrawing.Visibility = target == "Drawing" ? Visibility.Visible : Visibility.Collapsed;
+        PanelControlDeck.Visibility = target == "ControlDeck" ? Visibility.Visible : Visibility.Collapsed;
+        PanelPerformance.Visibility = target == "Performance" ? Visibility.Visible : Visibility.Collapsed;
+        PanelSettings.Visibility = target == "Settings" ? Visibility.Visible : Visibility.Collapsed;
+        PanelHelp.Visibility = target == "Help" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void HostToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_transportServer.IsRunning)
+            _transportServer.Stop();
+        else
+            _transportServer.Start();
+
+        HostToggleButton.Content = _transportServer.IsRunning
+            ? LocalizationCatalog.Get(_settings.LanguageCode, "StopHost")
+            : LocalizationCatalog.Get(_settings.LanguageCode, "StartHost");
+    }
+
+    private void RegeneratePinBtn_Click(object sender, RoutedEventArgs e)
+    {
+        PairingPinValue.Text = _transportServer.RegeneratePin();
+    }
+
+    private async void ScanUsbBtn_Click(object sender, RoutedEventArgs e) => await ScanUsbDevicesAsync();
+
+    private void RemoveDeviceBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var idx = TrustedDevicesList.SelectedIndex;
+        if (idx >= 0 && idx < _settings.TrustedDevices.Count)
+        {
+            _settings.TrustedDevices.RemoveAt(idx);
+            SaveSettings();
+            RefreshTrustedDevicesList();
+        }
+    }
+
+    private void RefreshMonitorsBtn_Click(object sender, RoutedEventArgs e) => RefreshMonitors();
+
+    private void MonitorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || MonitorCombo.SelectedIndex < 0) return;
+        _settings.SelectedMonitorIndex = MonitorCombo.SelectedIndex;
+        SaveSettings();
+    }
+
+    private void DisplaySettingsChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (DisplayModeCombo.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string mode)
+            _settings.DisplayMode = mode;
+
+        if (FpsCombo.SelectedItem is ComboBoxItem fpsItem && int.TryParse(fpsItem.Tag?.ToString(), out var fps))
+        {
+            _settings.TargetFps = fps;
+            _telemetry.SetTargetFps(fps);
+        }
+
+        if (QualityCombo.SelectedItem is ComboBoxItem qItem && Enum.TryParse<QualityPreset>(qItem.Tag?.ToString(), out var preset))
+        {
+            _settings.QualityPreset = preset;
+            (_settings.MaxStreamWidth, _settings.JpegQuality) = preset switch
+            {
+                QualityPreset.LowLatency => (1280, 62),
+                QualityPreset.HighQuality => (2560, 86),
+                _ => (1920, 74)
+            };
+        }
+        SaveSettings();
+    }
+
+    private void RecheckDriverBtn_Click(object sender, RoutedEventArgs e) => RefreshDriverStatus();
+
+    private void OpenDisplaySettingsBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("ms-settings:display") { UseShellExecute = true }); } catch { }
+    }
+
+    private void InputSettingsChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        _settings.EnablePalmRejection = PalmRejectionCheck.IsChecked == true;
+        _settings.EnableGestures = GesturesCheck.IsChecked == true;
+        SaveSettings();
+    }
+
+    private void InputSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_isInitializing) return;
+        _settings.PressureCurve = _settings.PressureCurve with { Gamma = (float)PressureGammaSlider.Value };
+        _settings.InputSmoothing = (float)SmoothingSlider.Value;
+        _settings.PointerSensitivity = (float)PointerSensitivitySlider.Value;
+        UpdateInputSliderLabels();
+        SaveSettings();
+    }
+
+    private void UpdateInputSliderLabels()
+    {
+        PressureGammaLabel.Text = $"Pressure Curve Gamma: {PressureGammaSlider.Value:0.00}";
+        SmoothingLabel.Text = $"Input Smoothing: {SmoothingSlider.Value * 100:0}%";
+        PointerSensitivityLabel.Text = $"Pointer Sensitivity: {PointerSensitivitySlider.Value:0.00}x";
+    }
+
+    private void ToggleOverlayBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (_overlayWindow is not null && _overlayWindow.IsVisible)
+        {
+            _overlayWindow.Hide();
+            AppendLog("[Drawing] Annotation overlay hidden.");
+        }
+        else
+        {
+            EnsureOverlayVisible();
+            AppendLog("[Drawing] Annotation overlay active.");
+        }
+    }
+
+    private void ClearOverlayBtn_Click(object sender, RoutedEventArgs e) => _overlayWindow?.ClearAnnotations();
+
+    private void FreezeScreenBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _captureService.IsFrozen = !_captureService.IsFrozen;
+        FreezeScreenBtn.Content = _captureService.IsFrozen ? "Freeze Stream: ON" : "Freeze Stream: OFF";
+    }
+
+    private void AddDeckBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var label = NewBtnLabelBox.Text.Trim();
+        var shortcut = NewBtnShortcutBox.Text.Trim();
+        if (string.IsNullOrEmpty(label) || string.IsNullOrEmpty(shortcut)) return;
+
+        var profile = _settings.ControlDecks.First();
+        profile.Buttons.Add(new ControlDeckButton { Label = label, Shortcut = shortcut, Icon = "⚡" });
+        SaveSettings();
+        RefreshControlDeckList();
+    }
+
+    private void TestDeckBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var idx = ControlDeckList.SelectedIndex;
+        var profile = _settings.ControlDecks.FirstOrDefault();
+        if (profile is not null && idx >= 0 && idx < profile.Buttons.Count)
+        {
+            _inputService.ExecuteShortcutString(profile.Buttons[idx].Shortcut);
+            AppendLog($"[ControlDeck] Executed {profile.Buttons[idx].Shortcut}");
+        }
+    }
+
+    private void DeleteDeckBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var idx = ControlDeckList.SelectedIndex;
+        var profile = _settings.ControlDecks.FirstOrDefault();
+        if (profile is not null && idx >= 0 && idx < profile.Buttons.Count)
+        {
+            profile.Buttons.RemoveAt(idx);
+            SaveSettings();
+            RefreshControlDeckList();
+        }
+    }
+
+    private void ExportDeckBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "JSON Profile (*.json)|*.json", FileName = "nextpad-deck.json" };
+        if (dlg.ShowDialog() == true)
+        {
+            var store = new JsonStore<List<ControlDeckProfile>>(dlg.FileName);
+            store.Save(_settings.ControlDecks);
+            AppendLog($"[ControlDeck] Exported profiles to {dlg.FileName}");
+        }
+    }
+
+    private void ImportDeckBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "JSON Profile (*.json)|*.json" };
+        if (dlg.ShowDialog() == true)
+        {
+            var store = new JsonStore<List<ControlDeckProfile>>(dlg.FileName);
+            var imported = store.Load();
+            if (imported.Count > 0)
+            {
+                _settings.ControlDecks = imported;
+                SaveSettings();
+                RefreshControlDeckList();
+                AppendLog($"[ControlDeck] Imported {imported.Count} profile(s).");
+            }
+        }
+    }
+
+    private void ClearLogsBtn_Click(object sender, RoutedEventArgs e) => LogTextBox.Clear();
+
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || LanguageCombo.SelectedItem is not LanguageOption opt) return;
+        _settings.LanguageCode = opt.Code;
+        SaveSettings();
+        ApplyLocalization();
+    }
+
+    private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || ThemeCombo.SelectedItem is not ComboBoxItem item) return;
+        if (Enum.TryParse<ThemePreference>(item.Tag?.ToString(), out var pref))
+        {
+            _settings.Theme = pref;
+            SaveSettings();
+            App.ApplyTheme(pref);
+        }
+    }
+
+    private void TransportModeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing || TransportModeCombo.SelectedItem is not ComboBoxItem item) return;
+        if (Enum.TryParse<TransportModePreference>(item.Tag?.ToString(), out var mode))
+        {
+            _settings.TransportMode = mode;
+            SaveSettings();
+            if (_transportServer.IsRunning)
+            {
+                _transportServer.Stop();
+                _transportServer.Start();
+            }
+            UpdateHostEndpoints();
+        }
+    }
+
+    private void SettingsToggleChanged(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+        _settings.EnableClipboardSync = ClipboardSyncCheck.IsChecked == true;
+        SaveSettings();
+    }
+
+    private void RunOnboardingBtn_Click(object sender, RoutedEventArgs e)
+    {
+        OnboardingOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void CloseOnboarding_Click(object sender, RoutedEventArgs e)
+    {
+        OnboardingOverlay.Visibility = Visibility.Collapsed;
+        _settings.OnboardingCompleted = true;
+        SaveSettings();
+    }
+}

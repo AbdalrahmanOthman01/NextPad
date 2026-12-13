@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>NextPad</AssemblyName>
+    <RootNamespace>NextPad.Host</RootNamespace>
+    <Version>1.0.0</Version>
+    <Authors>AbdalrahmanOthman01</Authors>
+    <Product>NEXTPAD</Product>
+    <Description>USB-connected Interactive Display, Graphics Tablet, and Touchpad Host for Windows</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NextPad.Core\NextPad.Core.csproj" />
+  </ItemGroup>
+</Project>
