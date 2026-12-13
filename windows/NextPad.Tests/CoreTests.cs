@@ -212,4 +212,41 @@ public sealed class CoreTests
         Assert.NotNull(parsed[0].WindowsAssetUrl);
         Assert.NotNull(parsed[0].AndroidAssetUrl);
     }
+
+    [Fact]
+    public void IddCxLogic_ParsesDriverOnlyAssetValidatesUrlAndDetectsPnpOutput()
+    {
+        Assert.True(IddCxLogic.IsTrustedDriverUrl("https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip"));
+        Assert.False(IddCxLogic.IsTrustedDriverUrl("http://evil.example.com/driver.zip"));
+
+        const string releaseJson = """
+        {
+          "tag_name": "26.12.3",
+          "assets": [
+            {
+              "name": "VirtualDisplayDriver-ARM64.Driver.Only.zip",
+              "size": 186428,
+              "browser_download_url": "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-ARM64.Driver.Only.zip"
+            },
+            {
+              "name": "VirtualDisplayDriver-x64.Driver.Only.zip",
+              "size": 189381,
+              "browser_download_url": "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/26.12.3/VirtualDisplayDriver-x64.Driver.Only.zip"
+            }
+          ]
+        }
+        """;
+
+        var x64 = IddCxLogic.ParseLatestDriverZipAsset(releaseJson, isArm64: false);
+        Assert.NotNull(x64);
+        Assert.Equal("VirtualDisplayDriver-x64.Driver.Only.zip", x64!.AssetName);
+
+        var arm = IddCxLogic.ParseLatestDriverZipAsset(releaseJson, isArm64: true);
+        Assert.NotNull(arm);
+        Assert.Equal("VirtualDisplayDriver-ARM64.Driver.Only.zip", arm!.AssetName);
+
+        Assert.True(IddCxLogic.DetectIddCxInPnpOutput("Original Name : mttvdd.inf"));
+        Assert.True(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nextpadidd.inf"));
+        Assert.False(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nv_dispi.inf"));
+    }
 }

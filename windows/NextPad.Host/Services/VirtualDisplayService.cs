@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using NextPad.Core.Protocol;
+using NextPad.Core.Updates;
 
 namespace NextPad.Host.Services;
 
@@ -110,19 +111,41 @@ public sealed class VirtualDisplayService
             proc.WaitForExit(3000);
 
             var hasNextPadIdd = output.Contains("nextpadidd", StringComparison.OrdinalIgnoreCase);
-            var hasGenericIdd = output.Contains("iddsample", StringComparison.OrdinalIgnoreCase) ||
-                                output.Contains("mttvdd", StringComparison.OrdinalIgnoreCase) ||
-                                output.Contains("virtual display", StringComparison.OrdinalIgnoreCase);
+            var hasGenericIdd = IddCxLogic.DetectIddCxInPnpOutput(output);
+
+            // Also verify active Display PnP devices
+            var devPsi = new ProcessStartInfo
+            {
+                FileName = "pnputil.exe",
+                Arguments = "/enum-devices /class Display",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            var hasActiveVddDevice = false;
+            using (var devProc = Process.Start(devPsi))
+            {
+                if (devProc is not null)
+                {
+                    var devOut = devProc.StandardOutput.ReadToEnd();
+                    devProc.WaitForExit(3000);
+                    hasActiveVddDevice = IddCxLogic.DetectIddCxInPnpOutput(devOut) ||
+                                         devOut.Contains("Virtual Display", StringComparison.OrdinalIgnoreCase);
+                }
+            }
 
             var monitors = EnumerateMonitors();
             var hasMultiMonitor = monitors.Count > 1;
 
-            if (hasNextPadIdd || hasGenericIdd)
+            if (hasNextPadIdd || hasGenericIdd || hasActiveVddDevice)
             {
-                var label = hasNextPadIdd ? "NextPadIdd (IddCx) installed" : "Compatible IddCx Virtual Display Driver detected";
+                var label = hasNextPadIdd
+                    ? "NextPadIdd (IddCx) installed"
+                    : "Virtual Display Driver (IddCx) installed";
                 return new VirtualDisplayStatusInfo(
                     true,
-                    hasMultiMonitor,
+                    hasMultiMonitor || hasActiveVddDevice,
                     label,
                     hasMultiMonitor
                         ? "Extended display ready — select your secondary display in the Display tab."
@@ -134,9 +157,9 @@ public sealed class VirtualDisplayService
                 false,
                 false,
                 hasMultiMonitor
-                    ? $"No IddCx driver installed ({monitors.Count} physical displays available for mirroring/extending)."
+                    ? $"No IddCx driver installed ({monitors.Count} physical displays available)."
                     : "No IddCx Virtual Display Driver installed (Screen Mirroring active).",
-                "Screen Mirroring works out of the box. For a virtual extended monitor, install the IddCx driver using driver/NextPadIdd/scripts/install-driver.ps1 (see docs/DRIVER_GUIDE.md)."
+                "Click 'Install IddCx Driver' to automatically install the signed Windows Virtual Display Driver."
             );
         }
         catch (Exception ex)

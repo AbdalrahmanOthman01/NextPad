@@ -82,6 +82,9 @@ public static class LocalizationCatalog
             ["CheckUpdates"] = "Check for Updates",
             ["AcceptUpdate"] = "Accept & Install Update",
             ["AutoCheckUpdates"] = "Check GitHub for updates on startup (when online)",
+            ["AutoInstallIddCx"] = "Automatically check & install IddCx Virtual Display Driver on startup",
+            ["InstallIddCx"] = "Install IddCx Driver",
+            ["UninstallIddCx"] = "Uninstall IddCx Driver",
             ["UpdateHistory"] = "Update History"
         },
         ["ar"] = new()
@@ -151,6 +154,9 @@ public static class LocalizationCatalog
             ["CheckUpdates"] = "التحقق من التحديثات",
             ["AcceptUpdate"] = "قبول وتثبيت التحديث",
             ["AutoCheckUpdates"] = "التحقق من تحديثات GitHub عند التشغيل (عند توفر الإنترنت)",
+            ["AutoInstallIddCx"] = "فحص وتثبيت تعريف الشاشة الافتراضية (IddCx) تلقائياً عند التشغيل",
+            ["InstallIddCx"] = "تثبيت تعريف IddCx",
+            ["UninstallIddCx"] = "إزالة تعريف IddCx",
             ["UpdateHistory"] = "سجل التحديثات"
         },
         ["fr"] = new()

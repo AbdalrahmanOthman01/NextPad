@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.2.0",
+            Version: "1.2.0",
+            Title: "NEXTPAD v1.2.0 — Automatic IddCx Virtual Display Driver Installer",
+            ReleaseNotes: "- Automatically checks for Windows IddCx Virtual Display Driver on startup\n- If missing, downloads the SignPath-signed VirtualDrivers IddCx package (or uses local offline files) and installs via Windows UAC + SetupAPI\n- One-click Install & Uninstall controls in Display tab",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 0, 35, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.2.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.2.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.2.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.1.0",
             Version: "1.1.0",
             Title: "NEXTPAD v1.1.0 — In-App GitHub Updater & Update History",

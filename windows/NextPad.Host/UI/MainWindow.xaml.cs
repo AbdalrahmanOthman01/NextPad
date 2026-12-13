@@ -27,10 +27,12 @@ public partial class MainWindow : Window
     private readonly AdbBridgeService _adbService;
     private readonly TransportServerService _transportServer;
     private readonly UpdateService _updateService;
+    private readonly IddCxInstallerService _iddCxInstaller;
     private readonly DispatcherTimer _uiTimer;
     private readonly DispatcherTimer _usbTimer;
     private AnnotationOverlayWindow? _overlayWindow;
     private bool _isInitializing = true;
+    private bool _isInstallingIddCx;
     private TelemetryReportMessage? _lastClientTelemetry;
     private ReleaseHistoryEntry? _pendingUpdateRelease;
 
@@ -52,6 +54,7 @@ public partial class MainWindow : Window
         _inputService = new InputInjectionService(_displayService);
         _adbService = new AdbBridgeService(AppendLog);
         _updateService = new UpdateService(appDataDir, AppendLog);
+        _iddCxInstaller = new IddCxInstallerService(AppendLog);
         _transportServer = new TransportServerService(
             _settings,
             SaveSettings,
@@ -92,6 +95,8 @@ public partial class MainWindow : Window
                 OnboardingOverlay.Visibility = Visibility.Visible;
             if (_settings.AutoCheckUpdates)
                 _ = CheckForUpdatesAsync(silentIfUpToDate: true);
+            if (_settings.AutoInstallIddCxOnStartup)
+                _ = EnsureIddCxDriverOnStartupAsync();
         };
 
         Closing += (_, _) =>
@@ -102,6 +107,7 @@ public partial class MainWindow : Window
             _transportServer.Dispose();
             _inputService.Dispose();
             _updateService.Dispose();
+            _iddCxInstaller.Dispose();
             SaveSettings();
         };
 
@@ -126,6 +132,7 @@ public partial class MainWindow : Window
         GesturesCheck.IsChecked = _settings.EnableGestures;
         ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
         AutoCheckUpdatesCheck.IsChecked = _settings.AutoCheckUpdates;
+        AutoInstallIddCxCheck.IsChecked = _settings.AutoInstallIddCxOnStartup;
         UpdateStatusText.Text = $"Installed: v{ProtocolConstants.AppVersion}";
         PressureGammaSlider.Value = _settings.PressureCurve.Gamma;
         SmoothingSlider.Value = _settings.InputSmoothing;
@@ -196,6 +203,9 @@ public partial class MainWindow : Window
         TransportModeLabel.Text = T("TransportMode");
         ClipboardSyncCheck.Content = T("ClipboardSync");
         AutoCheckUpdatesCheck.Content = T("AutoCheckUpdates");
+        AutoInstallIddCxCheck.Content = T("AutoInstallIddCx");
+        InstallIddCxBtn.Content = T("InstallIddCx");
+        UninstallIddCxBtn.Content = T("UninstallIddCx");
         UpdatesTitleLabel.Text = T("UpdatesTitle");
         CheckUpdatesBtn.Content = T("CheckUpdates");
         SettingsAcceptUpdateBtn.Content = T("AcceptUpdate");
@@ -266,9 +276,89 @@ public partial class MainWindow : Window
     private void RefreshDriverStatus()
     {
         var status = _displayService.CheckVirtualDisplayDriver();
-        VddSummaryText.Text = status.DriverInstalled ? "IddCx Driver Ready" : "Mirror Only (No IddCx)";
+        VddSummaryText.Text = status.DriverInstalled ? "IddCx Driver Ready" : "Not Installed (Mirror Only)";
         VddDetailStatusText.Text = status.DriverSummary;
         VddRecommendationText.Text = status.Recommendation;
+        InstallIddCxBtn.Visibility = status.DriverInstalled ? Visibility.Collapsed : Visibility.Visible;
+        UninstallIddCxBtn.Visibility = status.DriverInstalled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task EnsureIddCxDriverOnStartupAsync()
+    {
+        var status = _displayService.CheckVirtualDisplayDriver();
+        if (status.DriverInstalled)
+        {
+            AppendLog("[IddCx] Virtual Display Driver already installed.");
+            return;
+        }
+
+        AppendLog("[IddCx] Driver not installed — starting automatic IddCx setup...");
+        await RunIddCxInstallAsync();
+    }
+
+    private async Task RunIddCxInstallAsync()
+    {
+        if (_isInstallingIddCx) return;
+        _isInstallingIddCx = true;
+        InstallIddCxBtn.IsEnabled = false;
+        VddSummaryText.Text = "Installing IddCx...";
+
+        try
+        {
+            var progress = new Progress<string>(msg =>
+            {
+                VddDetailStatusText.Text = msg;
+                VddSummaryText.Text = "Installing IddCx...";
+            });
+
+            var result = await _iddCxInstaller.InstallWithUacAsync(progress);
+            AppendLog($"[IddCx] {result.Message}");
+            RefreshDriverStatus();
+            RefreshMonitors();
+
+            if (!result.Succeeded)
+            {
+                VddRecommendationText.Text = result.Message;
+            }
+            else if (result.RebootRecommended)
+            {
+                VddRecommendationText.Text = result.Message;
+            }
+        }
+        finally
+        {
+            _isInstallingIddCx = false;
+            InstallIddCxBtn.IsEnabled = true;
+        }
+    }
+
+    private async void InstallIddCxBtn_Click(object sender, RoutedEventArgs e)
+    {
+        await RunIddCxInstallAsync();
+    }
+
+    private async void UninstallIddCxBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var confirm = System.Windows.MessageBox.Show(
+            "Uninstall the Windows Virtual Display Driver (IddCx)?",
+            "Uninstall IddCx Driver",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        UninstallIddCxBtn.IsEnabled = false;
+        try
+        {
+            var result = await _iddCxInstaller.UninstallWithUacAsync();
+            AppendLog($"[IddCx] {result.Message}");
+            RefreshDriverStatus();
+            RefreshMonitors();
+        }
+        finally
+        {
+            UninstallIddCxBtn.IsEnabled = true;
+        }
     }
 
     private void RefreshTrustedDevicesList()
@@ -669,6 +759,7 @@ public partial class MainWindow : Window
         if (_isInitializing) return;
         _settings.EnableClipboardSync = ClipboardSyncCheck.IsChecked == true;
         _settings.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;
+        _settings.AutoInstallIddCxOnStartup = AutoInstallIddCxCheck.IsChecked == true;
         SaveSettings();
     }
 

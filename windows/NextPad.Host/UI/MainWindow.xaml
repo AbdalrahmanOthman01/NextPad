@@ -287,8 +287,10 @@
                             <TextBlock x:Name="VddDetailStatusText" Text="Checking driver status..." FontSize="13" TextWrapping="Wrap"/>
                             <TextBlock x:Name="VddRecommendationText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,12" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal">
+                                <Button x:Name="InstallIddCxBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Install IddCx Driver" Click="InstallIddCxBtn_Click" Margin="0,0,10,0"/>
+                                <Button x:Name="UninstallIddCxBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Uninstall IddCx Driver" Click="UninstallIddCxBtn_Click" Margin="0,0,10,0"/>
                                 <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check Driver" Click="RecheckDriverBtn_Click" Margin="0,0,10,0"/>
-                                <Button Style="{StaticResource PrimaryButtonStyle}" Content="Open Windows Display Settings" Click="OpenDisplaySettingsBtn_Click"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Windows Display Settings" Click="OpenDisplaySettingsBtn_Click"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -442,7 +444,8 @@
                             </ComboBox>
 
                             <CheckBox x:Name="ClipboardSyncCheck" Content="Offline Clipboard Sync" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
-                            <CheckBox x:Name="AutoCheckUpdatesCheck" Content="Check GitHub for updates on startup (when online)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+                            <CheckBox x:Name="AutoCheckUpdatesCheck" Content="Check GitHub for updates on startup (when online)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+                            <CheckBox x:Name="AutoInstallIddCxCheck" Content="Automatically check &amp; install IddCx Virtual Display Driver on startup" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
 
                             <Button x:Name="RunOnboardingBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Launch Setup Wizard" HorizontalAlignment="Left" Click="RunOnboardingBtn_Click"/>
                         </StackPanel>
