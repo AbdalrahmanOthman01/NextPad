@@ -6,7 +6,8 @@
         MinWidth="920" MinHeight="620"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        KeyDown="MainWindow_KeyDown">
 
     <Window.Resources>
         <Style x:Key="NavButtonStyle" TargetType="Button">
@@ -248,7 +249,10 @@
                         <StackPanel>
                             <DockPanel Margin="0,0,0,12">
                                 <TextBlock x:Name="MonitorSelectLabel" Text="Active Monitor" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <Button x:Name="RefreshMonitorsBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Refresh Monitors" HorizontalAlignment="Right" Click="RefreshMonitorsBtn_Click"/>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="ToggleFullDisplayBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Full Display (F11)" Click="ToggleFullDisplayBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="RefreshMonitorsBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Refresh Monitors" Click="RefreshMonitorsBtn_Click"/>
+                                </StackPanel>
                             </DockPanel>
                             <ComboBox x:Name="MonitorCombo" Margin="0,0,0,14" SelectionChanged="MonitorCombo_SelectionChanged"/>
 
@@ -330,6 +334,8 @@
                             <TextBlock Text="Draw live annotations or show a red laser pointer over any Windows application directly from the Android Drawing/Whiteboard screen." FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="ToggleOverlayBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Toggle Desktop Annotation Overlay" Click="ToggleOverlayBtn_Click" Margin="0,0,10,0"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Undo" Click="UndoOverlayBtn_Click" Margin="0,0,8,0"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Redo" Click="RedoOverlayBtn_Click" Margin="0,0,8,0"/>
                                 <Button x:Name="ClearOverlayBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Clear Annotations" Click="ClearOverlayBtn_Click" Margin="0,0,10,0"/>
                                 <Button x:Name="FreezeScreenBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Freeze Stream: OFF" Click="FreezeScreenBtn_Click"/>
                             </StackPanel>

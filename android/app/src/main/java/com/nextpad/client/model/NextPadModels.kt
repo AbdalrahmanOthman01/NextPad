@@ -17,7 +17,7 @@ data class DeckButton(
     val colorHex: Long = 0xFF2563EB
 )
 
-enum class DrawTool { PEN, HIGHLIGHTER, ERASER, LINE, ARROW, RECTANGLE, LASER }
+enum class DrawTool { PEN, HIGHLIGHTER, ERASER, LINE, ARROW, RECTANGLE, ELLIPSE, LASER }
 
 data class StrokePoint(val x: Float, val y: Float, val pressure: Float = 1f)
 
@@ -154,6 +154,7 @@ class SettingsRepository(context: Context) {
             Color(0xFF10B981),
             Color(0xFFF59E0B),
             Color(0xFF8B5CF6),
+            Color(0xFF06B6D4),
             Color(0xFF0F172A),
             Color(0xFFFFFFFF)
         )

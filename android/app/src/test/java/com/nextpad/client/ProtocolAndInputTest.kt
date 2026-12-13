@@ -1,6 +1,7 @@
 package com.nextpad.client
 
 import com.nextpad.client.input.InputProcessor
+import com.nextpad.client.model.DrawTool
 import com.nextpad.client.model.StringsCatalog
 import com.nextpad.client.protocol.MessageType
 import com.nextpad.client.protocol.PairingCrypto
@@ -145,5 +146,19 @@ class ProtocolAndInputTest {
         assertEquals(1, parsed.size)
         assertEquals("1.2.0", parsed[0].version)
         assertNotNull(parsed[0].apkUrl)
+    }
+
+    @Test
+    fun annotateAndFullDisplay_allProToolsAndStringsAvailable() {
+        assertTrue(DrawTool.entries.contains(DrawTool.PEN))
+        assertTrue(DrawTool.entries.contains(DrawTool.HIGHLIGHTER))
+        assertTrue(DrawTool.entries.contains(DrawTool.LINE))
+        assertTrue(DrawTool.entries.contains(DrawTool.ARROW))
+        assertTrue(DrawTool.entries.contains(DrawTool.RECTANGLE))
+        assertTrue(DrawTool.entries.contains(DrawTool.ELLIPSE))
+        assertTrue(DrawTool.entries.contains(DrawTool.LASER))
+        assertTrue(DrawTool.entries.contains(DrawTool.ERASER))
+        assertEquals("Full Display", StringsCatalog.t("en", "full_display"))
+        assertEquals("ملء الشاشة", StringsCatalog.t("ar", "full_display"))
     }
 }

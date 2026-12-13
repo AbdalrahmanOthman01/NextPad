@@ -56,7 +56,13 @@ object StringsCatalog {
             "accept_update" to "Accept & Install Update",
             "auto_updates" to "Check GitHub updates on launch (when online)",
             "update_history" to "Update History",
-            "update_available" to "New Update Available"
+            "update_available" to "New Update Available",
+            "full_display" to "Full Display",
+            "exit_full" to "Exit Full",
+            "undo" to "Undo",
+            "redo" to "Redo",
+            "save_png" to "Save PNG",
+            "tools" to "Tools"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -102,7 +108,13 @@ object StringsCatalog {
             "accept_update" to "قبول وتثبيت التحديث",
             "auto_updates" to "التحقق من تحديثات GitHub عند التشغيل (عند توفر الإنترنت)",
             "update_history" to "سجل التحديثات",
-            "update_available" to "يتوفر تحديث جديد"
+            "update_available" to "يتوفر تحديث جديد",
+            "full_display" to "ملء الشاشة",
+            "exit_full" to "خروج",
+            "undo" to "تراجع",
+            "redo" to "إعادة",
+            "save_png" to "حفظ PNG",
+            "tools" to "الأدوات"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",

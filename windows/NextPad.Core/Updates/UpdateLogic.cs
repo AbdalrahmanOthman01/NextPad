@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.3.0",
+            Version: "1.3.0",
+            Title: "NEXTPAD v1.3.0 — Full Display Mode & Pro Annotate Studio",
+            ReleaseNotes: "- True immersive Full Display mode on Android (hides system & nav bars with floating exit/annotate controls) + Full Display (F11) on Windows\n- Upgraded Display Annotate with full Whiteboard-grade tools: Pen, Highlighter, Line, Arrow, Rectangle, Ellipse, Laser, Eraser, 8-color palette, brush size, Undo/Redo, and Save Annotated PNG\n- Real-time Windows transparent overlay rendering for all shapes, highlighter opacity, and Undo/Redo",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 1, 0, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.3.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.3.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.3.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.2.0",
             Version: "1.2.0",
             Title: "NEXTPAD v1.2.0 — Automatic IddCx Virtual Display Driver Installer",

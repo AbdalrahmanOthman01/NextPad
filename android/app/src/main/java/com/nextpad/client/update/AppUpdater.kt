@@ -126,6 +126,26 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.3.0",
+            version = "1.3.0",
+            title = "NEXTPAD v1.3.0 — Full Display Mode & Pro Annotate Studio",
+            releaseNotes = "• Immersive Full Display mode on Android + F11 Full Display on Windows\n• Pro Annotate Studio (Pen, Highlighter, Line, Arrow, Rectangle, Ellipse, Laser, Eraser, 8 colors, Undo/Redo, Save Annotated PNG)",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.3.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.3.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
+            tagName = "v1.2.0",
+            version = "1.2.0",
+            title = "NEXTPAD v1.2.0 — Automatic IddCx Virtual Display Driver",
+            releaseNotes = "• Automatically checks & installs SignPath-signed Windows IddCx Virtual Display Driver on startup",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.2.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.2.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.1.0",
             version = "1.1.0",
             title = "NEXTPAD v1.1.0 — In-App GitHub Updater & Update History",

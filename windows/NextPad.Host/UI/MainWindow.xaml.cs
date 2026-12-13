@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     private AnnotationOverlayWindow? _overlayWindow;
     private bool _isInitializing = true;
     private bool _isInstallingIddCx;
+    private bool _isFullDisplay;
+    private WindowState _prevWindowState = WindowState.Normal;
     private TelemetryReportMessage? _lastClientTelemetry;
     private ReleaseHistoryEntry? _pendingUpdateRelease;
 
@@ -448,25 +450,54 @@ public partial class MainWindow : Window
         {
             switch (cmd.Command.ToLowerInvariant())
             {
+                case "annotation_begin":
+                    EnsureOverlayVisible();
+                    _overlayWindow?.BeginStrokeGroup();
+                    break;
+                case "annotation_end":
+                    _overlayWindow?.EndStrokeGroup();
+                    break;
                 case "annotation_line":
-                    if (cmd.Payload is not null &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("x1"), out var x1) &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("y1"), out var y1) &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("x2"), out var x2) &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("y2"), out var y2))
+                    if (cmd.Payload is not null)
                     {
                         EnsureOverlayVisible();
+                        var x1 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("x1"));
+                        var y1 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("y1"));
+                        var x2 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("x2"));
+                        var y2 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("y2"));
                         var color = cmd.Payload.GetValueOrDefault("color", "#EF4444");
-                        double.TryParse(cmd.Payload.GetValueOrDefault("size", "4"), out var size);
-                        _overlayWindow?.AddLineSegment(x1, y1, x2, y2, color, size <= 0 ? 4 : size);
+                        var size = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("size"), 4.0);
+                        var opacity = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("opacity"), 1.0);
+                        _overlayWindow?.AddLineSegment(x1, y1, x2, y2, color, size <= 0 ? 4 : size, opacity);
                     }
                     break;
-                case "laser":
-                    if (cmd.Payload is not null &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("x"), out var lx) &&
-                        double.TryParse(cmd.Payload.GetValueOrDefault("y"), out var ly))
+                case "annotation_shape":
+                    if (cmd.Payload is not null)
                     {
                         EnsureOverlayVisible();
+                        var shape = cmd.Payload.GetValueOrDefault("shape", "line");
+                        var x1 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("x1"));
+                        var y1 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("y1"));
+                        var x2 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("x2"));
+                        var y2 = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("y2"));
+                        var color = cmd.Payload.GetValueOrDefault("color", "#EF4444");
+                        var size = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("size"), 4.0);
+                        var opacity = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("opacity"), 1.0);
+                        _overlayWindow?.AddShape(shape, x1, y1, x2, y2, color, size <= 0 ? 4 : size, opacity);
+                    }
+                    break;
+                case "annotation_undo":
+                    _overlayWindow?.UndoLastAnnotation();
+                    break;
+                case "annotation_redo":
+                    _overlayWindow?.RedoLastAnnotation();
+                    break;
+                case "laser":
+                    if (cmd.Payload is not null)
+                    {
+                        EnsureOverlayVisible();
+                        var lx = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("x"));
+                        var ly = AnnotationOverlayWindow.ParseInvariant(cmd.Payload.GetValueOrDefault("y"));
                         _overlayWindow?.ShowLaser(lx, ly);
                     }
                     break;
@@ -647,6 +678,43 @@ public partial class MainWindow : Window
     }
 
     private void ClearOverlayBtn_Click(object sender, RoutedEventArgs e) => _overlayWindow?.ClearAnnotations();
+    private void UndoOverlayBtn_Click(object sender, RoutedEventArgs e) => _overlayWindow?.UndoLastAnnotation();
+    private void RedoOverlayBtn_Click(object sender, RoutedEventArgs e) => _overlayWindow?.RedoLastAnnotation();
+
+    private void ToggleFullDisplayBtn_Click(object sender, RoutedEventArgs e) => ToggleFullDisplay();
+
+    private void MainWindow_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.F11)
+        {
+            ToggleFullDisplay();
+            e.Handled = true;
+        }
+        else if (e.Key == System.Windows.Input.Key.Escape && _isFullDisplay)
+        {
+            ToggleFullDisplay();
+            e.Handled = true;
+        }
+    }
+
+    private void ToggleFullDisplay()
+    {
+        if (!_isFullDisplay)
+        {
+            _prevWindowState = WindowState;
+            WindowStyle = WindowStyle.None;
+            WindowState = WindowState.Maximized;
+            _isFullDisplay = true;
+            ToggleFullDisplayBtn.Content = "Exit Full Display (Esc)";
+        }
+        else
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            WindowState = _prevWindowState == WindowState.Minimized ? WindowState.Normal : _prevWindowState;
+            _isFullDisplay = false;
+            ToggleFullDisplayBtn.Content = "Full Display (F11)";
+        }
+    }
 
     private void FreezeScreenBtn_Click(object sender, RoutedEventArgs e)
     {

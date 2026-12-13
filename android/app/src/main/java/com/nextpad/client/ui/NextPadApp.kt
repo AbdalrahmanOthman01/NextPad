@@ -36,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Cable
 import androidx.compose.material.icons.filled.DashboardCustomize
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TouchApp
@@ -122,7 +124,10 @@ import kotlin.math.sin
 private enum class NavTab { CONNECT, DISPLAY, DRAWING, TOUCHPAD, CONTROLS, SETTINGS }
 
 @Composable
-fun NextPadApp(context: Context) {
+fun NextPadApp(
+    context: Context,
+    onImmersiveModeChanged: (Boolean) -> Unit = {}
+) {
     val repo = remember { SettingsRepository(context) }
     val updater = remember { AppUpdater(context) }
     val appScope = rememberCoroutineScope()
@@ -130,6 +135,12 @@ fun NextPadApp(context: Context) {
     var deckButtons by remember { mutableStateOf(repo.loadDeckButtons()) }
     var selectedTab by remember { mutableStateOf(NavTab.CONNECT) }
     var showOnboarding by remember { mutableStateOf(!settings.onboardingCompleted) }
+    var isFullDisplay by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedTab, isFullDisplay) {
+        val immersive = isFullDisplay && selectedTab == NavTab.DISPLAY
+        onImmersiveModeChanged(immersive)
+    }
 
     var updateHistory by remember { mutableStateOf(updater.loadCachedHistory()) }
     var availableUpdate by remember { mutableStateOf<ReleaseHistoryItem?>(null) }
@@ -211,9 +222,11 @@ fun NextPadApp(context: Context) {
     }
 
     NextPadTheme(themeMode = settings.themeMode, isRtl = isRtl) {
+        val hideChrome = isFullDisplay && selectedTab == NavTab.DISPLAY
         Scaffold(
             bottomBar = {
-                NavigationBar {
+                if (!hideChrome) {
+                    NavigationBar {
                     NavigationBarItem(
                         selected = selectedTab == NavTab.CONNECT,
                         onClick = { selectedTab = NavTab.CONNECT },
@@ -250,6 +263,7 @@ fun NextPadApp(context: Context) {
                         icon = { Icon(Icons.Default.Settings, contentDescription = tr("nav_settings")) },
                         label = { Text(tr("nav_settings"), maxLines = 1, fontSize = 10.sp) }
                     )
+                    }
                 }
             }
         ) { innerPadding ->
@@ -257,7 +271,7 @@ fun NextPadApp(context: Context) {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
-                    .padding(innerPadding)
+                    .padding(if (hideChrome) PaddingValues(0.dp) else innerPadding)
             ) {
                 when (selectedTab) {
                     NavTab.CONNECT -> ConnectScreen(
@@ -277,11 +291,14 @@ fun NextPadApp(context: Context) {
                     )
 
                     NavTab.DISPLAY -> DisplayScreen(
+                        context = context,
                         settings = settings,
                         connState = connState,
                         latestFrame = latestFrame,
                         telemetry = telemetry,
                         client = client,
+                        isFullDisplay = isFullDisplay,
+                        onToggleFullDisplay = { isFullDisplay = !isFullDisplay },
                         tr = ::tr
                     )
 
@@ -551,84 +568,112 @@ private fun ConnectScreen(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DisplayScreen(
+    context: Context,
     settings: ClientSettings,
     connState: ConnectionState,
     latestFrame: android.graphics.Bitmap?,
     telemetry: com.nextpad.client.transport.ClientTelemetry,
     client: NextPadClient,
+    isFullDisplay: Boolean,
+    onToggleFullDisplay: () -> Unit,
     tr: (String) -> String
 ) {
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
     var annotateMode by remember { mutableStateOf(false) }
-    var laserMode by remember { mutableStateOf(false) }
+    var showAnnotateDock by remember { mutableStateOf(true) }
     var frozen by remember { mutableStateOf(false) }
     var showKeyboardDialog by remember { mutableStateOf(false) }
-    var lastAnnotX by remember { mutableFloatStateOf(-1f) }
-    var lastAnnotY by remember { mutableFloatStateOf(-1f) }
     var stylusInRange by remember { mutableStateOf(false) }
 
+    // Professional Annotation Studio state (same rich toolset as Whiteboard)
+    var activeTool by remember { mutableStateOf(DrawTool.PEN) }
+    var activeColor by remember { mutableStateOf(SettingsRepository.whiteboardPalette[0]) }
+    var brushWidth by remember { mutableFloatStateOf(7f) }
+    val annotationStrokes = remember { mutableStateListOf<DrawingStroke>() }
+    val annotationRedo = remember { mutableStateListOf<DrawingStroke>() }
+    var livePoints by remember { mutableStateOf<List<StrokePoint>>(emptyList()) }
+    var lastSentX by remember { mutableFloatStateOf(-1f) }
+    var lastSentY by remember { mutableFloatStateOf(-1f) }
+
+    fun colorToHex(c: Color): String = "#%06X".format(0xFFFFFF and c.toArgb())
+
+    fun eraseNear(nx: Float, ny: Float) {
+        val threshold = 0.035f
+        val idx = annotationStrokes.indexOfLast { stroke ->
+            stroke.points.any { pt ->
+                val dx = pt.x - nx
+                val dy = pt.y - ny
+                (dx * dx + dy * dy) <= threshold * threshold
+            }
+        }
+        if (idx >= 0) {
+            annotationRedo.add(annotationStrokes.removeAt(idx))
+            client.sendControlCommand("annotation_undo")
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
-        // Compact Top Toolbar
-        LazyRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            item {
-                Text(
-                    "${"%.0f".format(telemetry.fps)} FPS • ${"%.0f".format(telemetry.transportRttMs)}ms",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 6.dp)
-                )
-            }
-            item {
-                FilterChip(
-                    selected = annotateMode,
-                    onClick = { annotateMode = !annotateMode; if (annotateMode) laserMode = false },
-                    label = { Text(tr("annotate")) }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = laserMode,
-                    onClick = { laserMode = !laserMode; if (laserMode) annotateMode = false },
-                    label = { Text(tr("laser")) }
-                )
-            }
-            item {
-                FilterChip(
-                    selected = frozen,
-                    onClick = {
-                        frozen = !frozen
-                        client.sendControlCommand("freeze", mapOf("enabled" to frozen.toString()))
-                    },
-                    label = { Text(tr("freeze")) }
-                )
-            }
-            item {
-                FilledTonalButton(onClick = { client.sendControlCommand("annotation_clear") }) {
-                    Text(tr("clear"))
+        // Top Toolbar (hidden automatically in Full Display mode for 100% edge-to-edge screen)
+        if (!isFullDisplay) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                item {
+                    Text(
+                        "${"%.0f".format(telemetry.fps)} FPS • ${"%.0f".format(telemetry.transportRttMs)}ms",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
                 }
-            }
-            item {
-                FilledTonalButton(onClick = { showKeyboardDialog = true }) {
-                    Text(tr("send_text"))
+                item {
+                    FilledTonalButton(onClick = onToggleFullDisplay) {
+                        Icon(Icons.Default.Fullscreen, contentDescription = tr("full_display"), modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(tr("full_display"))
+                    }
+                }
+                item {
+                    FilterChip(
+                        selected = annotateMode,
+                        onClick = {
+                            annotateMode = !annotateMode
+                            if (annotateMode) showAnnotateDock = true
+                        },
+                        label = { Text(tr("annotate")) }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = frozen,
+                        onClick = {
+                            frozen = !frozen
+                            client.sendControlCommand("freeze", mapOf("enabled" to frozen.toString()))
+                        },
+                        label = { Text(tr("freeze")) }
+                    )
+                }
+                item {
+                    FilledTonalButton(onClick = { showKeyboardDialog = true }) {
+                        Text(tr("send_text"))
+                    }
                 }
             }
         }
 
-        // Interactive Stream Surface (Native Stylus + Touch)
+        // Interactive Stream Surface + Live Pro Annotation Canvas + Floating Fullscreen/Annotate Controls
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
                 .onSizeChanged { boxSize = it }
                 .pointerInteropFilter { event ->
-                    if (connState != ConnectionState.CONNECTED || boxSize.width <= 0 || boxSize.height <= 0) {
+                    if (boxSize.width <= 0 || boxSize.height <= 0) {
                         return@pointerInteropFilter true
                     }
 
@@ -648,36 +693,105 @@ private fun DisplayScreen(
                         return@pointerInteropFilter true
                     }
 
-                    if (laserMode) {
-                        client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                    // Pro Annotate Studio (works offline on frozen/live frame AND syncs live to Windows Desktop Overlay)
+                    if (annotateMode) {
+                        val effectiveTool = if (toolType == MotionEvent.TOOL_TYPE_ERASER) DrawTool.ERASER else activeTool
+                        val hex = colorToHex(activeColor)
+                        val isFreehand = effectiveTool == DrawTool.PEN || effectiveTool == DrawTool.HIGHLIGHTER
+                        val opacity = if (effectiveTool == DrawTool.HIGHLIGHTER) 0.42f else 1.0f
+                        val sendSize = brushWidth * if (effectiveTool == DrawTool.HIGHLIGHTER) 2.6f else 1.0f
+
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN -> {
+                                annotationRedo.clear()
+                                livePoints = listOf(StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f)))
+                                lastSentX = nx
+                                lastSentY = ny
+                                when (effectiveTool) {
+                                    DrawTool.LASER -> client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                                    DrawTool.ERASER -> eraseNear(nx, ny)
+                                    DrawTool.PEN, DrawTool.HIGHLIGHTER -> client.sendControlCommand("annotation_begin")
+                                    else -> Unit
+                                }
+                            }
+                            MotionEvent.ACTION_MOVE -> {
+                                when (effectiveTool) {
+                                    DrawTool.LASER -> {
+                                        livePoints = listOf(StrokePoint(nx, ny, 1f))
+                                        client.sendControlCommand("laser", mapOf("x" to nx.toString(), "y" to ny.toString()))
+                                    }
+                                    DrawTool.ERASER -> eraseNear(nx, ny)
+                                    DrawTool.PEN, DrawTool.HIGHLIGHTER -> {
+                                        livePoints = livePoints + StrokePoint(nx, ny, event.pressure.coerceIn(0.2f, 1f))
+                                        if (lastSentX >= 0f) {
+                                            client.sendControlCommand(
+                                                "annotation_line",
+                                                mapOf(
+                                                    "x1" to lastSentX.toString(),
+                                                    "y1" to lastSentY.toString(),
+                                                    "x2" to nx.toString(),
+                                                    "y2" to ny.toString(),
+                                                    "color" to hex,
+                                                    "size" to sendSize.toString(),
+                                                    "opacity" to opacity.toString()
+                                                )
+                                            )
+                                        }
+                                        lastSentX = nx
+                                        lastSentY = ny
+                                    }
+                                    else -> {
+                                        // Shape preview: keep start point + current drag endpoint
+                                        val start = livePoints.firstOrNull() ?: StrokePoint(nx, ny, 1f)
+                                        livePoints = listOf(start, StrokePoint(nx, ny, 1f))
+                                    }
+                                }
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                if (livePoints.isNotEmpty() && effectiveTool != DrawTool.LASER && effectiveTool != DrawTool.ERASER) {
+                                    val stroke = DrawingStroke(
+                                        tool = effectiveTool,
+                                        colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
+                                        strokeWidth = brushWidth,
+                                        points = livePoints
+                                    )
+                                    annotationStrokes.add(stroke)
+                                    if (isFreehand) {
+                                        client.sendControlCommand("annotation_end")
+                                    } else {
+                                        val p1 = livePoints.first()
+                                        val p2 = livePoints.last()
+                                        val shapeName = when (effectiveTool) {
+                                            DrawTool.LINE -> "line"
+                                            DrawTool.ARROW -> "arrow"
+                                            DrawTool.RECTANGLE -> "rectangle"
+                                            DrawTool.ELLIPSE -> "ellipse"
+                                            else -> "line"
+                                        }
+                                        client.sendControlCommand(
+                                            "annotation_shape",
+                                            mapOf(
+                                                "shape" to shapeName,
+                                                "x1" to p1.x.toString(),
+                                                "y1" to p1.y.toString(),
+                                                "x2" to p2.x.toString(),
+                                                "y2" to p2.y.toString(),
+                                                "color" to hex,
+                                                "size" to sendSize.toString(),
+                                                "opacity" to "1.0"
+                                            )
+                                        )
+                                    }
+                                }
+                                livePoints = emptyList()
+                                lastSentX = -1f
+                                lastSentY = -1f
+                            }
+                        }
                         return@pointerInteropFilter true
                     }
 
-                    if (annotateMode) {
-                        when (event.actionMasked) {
-                            MotionEvent.ACTION_DOWN -> {
-                                lastAnnotX = nx; lastAnnotY = ny
-                            }
-                            MotionEvent.ACTION_MOVE -> {
-                                if (lastAnnotX >= 0f) {
-                                    client.sendControlCommand(
-                                        "annotation_line",
-                                        mapOf(
-                                            "x1" to lastAnnotX.toString(),
-                                            "y1" to lastAnnotY.toString(),
-                                            "x2" to nx.toString(),
-                                            "y2" to ny.toString(),
-                                            "color" to "#EF4444",
-                                            "size" to "4"
-                                        )
-                                    )
-                                }
-                                lastAnnotX = nx; lastAnnotY = ny
-                            }
-                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                                lastAnnotX = -1f; lastAnnotY = -1f
-                            }
-                        }
+                    if (connState != ConnectionState.CONNECTED) {
                         return@pointerInteropFilter true
                     }
 
@@ -743,6 +857,203 @@ private fun DisplayScreen(
                     modifier = Modifier.padding(24.dp)
                 )
             }
+
+            // Live Pro Annotation Overlay Canvas (renders strokes + shape previews over display)
+            if (annotationStrokes.isNotEmpty() || livePoints.isNotEmpty()) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val all = annotationStrokes + if (livePoints.isNotEmpty()) {
+                        listOf(
+                            DrawingStroke(
+                                tool = activeTool,
+                                colorArgb = activeColor.toArgb().toLong() and 0xFFFFFFFFL,
+                                strokeWidth = brushWidth,
+                                points = livePoints
+                            )
+                        )
+                    } else emptyList()
+
+                    all.forEach { stroke ->
+                        drawStrokeVector(stroke, opaqueEraser = false)
+                    }
+                }
+            }
+
+            // Floating Full Display Mini Pill (top-end)
+            if (isFullDisplay) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color(0xCC0F172A))
+                        .border(1.dp, Color(0x6694A3B8), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${"%.0f".format(telemetry.fps)} FPS",
+                        color = Color(0xFF10B981),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                    TextButton(
+                        onClick = {
+                            annotateMode = !annotateMode
+                            if (annotateMode) showAnnotateDock = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            if (annotateMode) "✒️ ON" else tr("annotate"),
+                            color = if (annotateMode) Color(0xFF60A5FA) else Color.White,
+                            fontSize = 12.sp
+                        )
+                    }
+                    if (annotateMode) {
+                        TextButton(
+                            onClick = { showAnnotateDock = !showAnnotateDock },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(if (showAnnotateDock) "▼" else tr("tools"), color = Color.LightGray, fontSize = 12.sp)
+                        }
+                    }
+                    TextButton(
+                        onClick = onToggleFullDisplay,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Icon(Icons.Default.FullscreenExit, contentDescription = tr("exit_full"), tint = Color.White, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(tr("exit_full"), color = Color.White, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // Floating Professional Annotation Studio Dock (bottom of Display when Annotate is active)
+            if (annotateMode && showAnnotateDock) {
+                Card(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(10.dp)
+                        .fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // Row 1: All Professional Tools (Pen, Highlighter, Line, Arrow, Rectangle, Ellipse, Laser, Eraser)
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(DrawTool.entries) { tool ->
+                                FilterChip(
+                                    selected = activeTool == tool,
+                                    onClick = { activeTool = tool },
+                                    label = {
+                                        Text(
+                                            tool.name.lowercase().replaceFirstChar { it.uppercase() },
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        // Row 2: 8-Color Palette + Undo / Redo / Clear / Save PNG
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            items(SettingsRepository.whiteboardPalette) { col ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(col)
+                                        .border(
+                                            if (activeColor == col) 3.dp else 1.dp,
+                                            MaterialTheme.colorScheme.primary,
+                                            CircleShape
+                                        )
+                                        .clickable { activeColor = col }
+                                )
+                            }
+                            item {
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (annotationStrokes.isNotEmpty()) {
+                                            annotationRedo.add(annotationStrokes.removeAt(annotationStrokes.lastIndex))
+                                            client.sendControlCommand("annotation_undo")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text(tr("undo"), fontSize = 11.sp) }
+                            }
+                            item {
+                                FilledTonalButton(
+                                    onClick = {
+                                        if (annotationRedo.isNotEmpty()) {
+                                            annotationStrokes.add(annotationRedo.removeAt(annotationRedo.lastIndex))
+                                            client.sendControlCommand("annotation_redo")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text(tr("redo"), fontSize = 11.sp) }
+                            }
+                            item {
+                                FilledTonalButton(
+                                    onClick = {
+                                        annotationStrokes.clear()
+                                        annotationRedo.clear()
+                                        client.sendControlCommand("annotation_clear")
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text(tr("clear"), fontSize = 11.sp) }
+                            }
+                            item {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val file = WhiteboardExporter.exportAnnotatedDisplayToPng(
+                                            context,
+                                            latestFrame,
+                                            annotationStrokes.toList()
+                                        )
+                                        Toast.makeText(context, "Saved PNG: ${file.name}", Toast.LENGTH_LONG).show()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text(tr("save_png"), fontSize = 11.sp) }
+                            }
+                        }
+
+                        // Row 3: Brush Size Slider
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${brushWidth.toInt()}px", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Slider(
+                                value = brushWidth,
+                                onValueChange = { brushWidth = it },
+                                valueRange = 2f..32f,
+                                modifier = Modifier.weight(1f).height(28.dp)
+                            )
+                            TextButton(
+                                onClick = { showAnnotateDock = false },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("Hide", fontSize = 11.sp) }
+                        }
+                    }
+                }
+            } else if (annotateMode && !isFullDisplay) {
+                FilledTonalButton(
+                    onClick = { showAnnotateDock = true },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                ) { Text("✒️ ${tr("tools")}") }
+            }
         }
     }
 
@@ -769,6 +1080,67 @@ private fun DisplayScreen(
                 TextButton(onClick = { showKeyboardDialog = false }) { Text(tr("cancel")) }
             }
         )
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStrokeVector(
+    stroke: DrawingStroke,
+    opaqueEraser: Boolean
+) {
+    if (stroke.points.isEmpty()) return
+    if (stroke.tool == DrawTool.ERASER && !opaqueEraser) return
+
+    val drawCol = when (stroke.tool) {
+        DrawTool.ERASER -> Color.White
+        DrawTool.HIGHLIGHTER -> Color(stroke.colorArgb).copy(alpha = 0.42f)
+        DrawTool.LASER -> Color.Red.copy(alpha = 0.85f)
+        else -> Color(stroke.colorArgb)
+    }
+    val widthPx = stroke.strokeWidth * if (stroke.tool == DrawTool.HIGHLIGHTER) 2.8f else 1f
+    val first = stroke.points.first()
+    val last = stroke.points.last()
+
+    when (stroke.tool) {
+        DrawTool.LINE -> drawLine(
+            drawCol,
+            Offset(first.x * size.width, first.y * size.height),
+            Offset(last.x * size.width, last.y * size.height),
+            strokeWidth = widthPx,
+            cap = StrokeCap.Round
+        )
+        DrawTool.ARROW -> {
+            val p1 = Offset(first.x * size.width, first.y * size.height)
+            val p2 = Offset(last.x * size.width, last.y * size.height)
+            drawLine(drawCol, p1, p2, strokeWidth = widthPx, cap = StrokeCap.Round)
+            val angle = atan2((p2.y - p1.y).toDouble(), (p2.x - p1.x).toDouble())
+            val head = 28.0
+            drawLine(drawCol, p2, Offset((p2.x - head * cos(angle - Math.PI / 6)).toFloat(), (p2.y - head * sin(angle - Math.PI / 6)).toFloat()), strokeWidth = widthPx, cap = StrokeCap.Round)
+            drawLine(drawCol, p2, Offset((p2.x - head * cos(angle + Math.PI / 6)).toFloat(), (p2.y - head * sin(angle + Math.PI / 6)).toFloat()), strokeWidth = widthPx, cap = StrokeCap.Round)
+        }
+        DrawTool.RECTANGLE -> drawRect(
+            color = drawCol,
+            topLeft = Offset(minOf(first.x, last.x) * size.width, minOf(first.y, last.y) * size.height),
+            size = Size(kotlin.math.abs(last.x - first.x) * size.width, kotlin.math.abs(last.y - first.y) * size.height),
+            style = Stroke(width = widthPx)
+        )
+        DrawTool.ELLIPSE -> drawOval(
+            color = drawCol,
+            topLeft = Offset(minOf(first.x, last.x) * size.width, minOf(first.y, last.y) * size.height),
+            size = Size(kotlin.math.abs(last.x - first.x) * size.width, kotlin.math.abs(last.y - first.y) * size.height),
+            style = Stroke(width = widthPx)
+        )
+        DrawTool.LASER -> drawCircle(
+            Color.Red,
+            radius = 14f,
+            center = Offset(last.x * size.width, last.y * size.height)
+        )
+        else -> {
+            val path = Path().apply {
+                moveTo(first.x * size.width, first.y * size.height)
+                stroke.points.drop(1).forEach { pt -> lineTo(pt.x * size.width, pt.y * size.height) }
+            }
+            drawPath(path, drawCol, style = Stroke(width = widthPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }
 
@@ -910,43 +1282,7 @@ private fun WhiteboardScreen(
             } else emptyList()
 
             allStrokes.forEach { stroke ->
-                if (stroke.points.isEmpty()) return@forEach
-                val drawCol = when (stroke.tool) {
-                    DrawTool.ERASER -> Color.White
-                    DrawTool.HIGHLIGHTER -> Color(stroke.colorArgb).copy(alpha = 0.42f)
-                    DrawTool.LASER -> Color.Red.copy(alpha = 0.85f)
-                    else -> Color(stroke.colorArgb)
-                }
-                val widthPx = stroke.strokeWidth * if (stroke.tool == DrawTool.HIGHLIGHTER) 2.8f else 1f
-                val first = stroke.points.first()
-                val last = stroke.points.last()
-
-                when (stroke.tool) {
-                    DrawTool.LINE -> drawLine(drawCol, Offset(first.x * size.width, first.y * size.height), Offset(last.x * size.width, last.y * size.height), strokeWidth = widthPx, cap = StrokeCap.Round)
-                    DrawTool.ARROW -> {
-                        val p1 = Offset(first.x * size.width, first.y * size.height)
-                        val p2 = Offset(last.x * size.width, last.y * size.height)
-                        drawLine(drawCol, p1, p2, strokeWidth = widthPx, cap = StrokeCap.Round)
-                        val angle = atan2((p2.y - p1.y).toDouble(), (p2.x - p1.x).toDouble())
-                        val head = 28.0
-                        drawLine(drawCol, p2, Offset((p2.x - head * cos(angle - Math.PI / 6)).toFloat(), (p2.y - head * sin(angle - Math.PI / 6)).toFloat()), strokeWidth = widthPx, cap = StrokeCap.Round)
-                        drawLine(drawCol, p2, Offset((p2.x - head * cos(angle + Math.PI / 6)).toFloat(), (p2.y - head * sin(angle + Math.PI / 6)).toFloat()), strokeWidth = widthPx, cap = StrokeCap.Round)
-                    }
-                    DrawTool.RECTANGLE -> drawRect(
-                        color = drawCol,
-                        topLeft = Offset(minOf(first.x, last.x) * size.width, minOf(first.y, last.y) * size.height),
-                        size = Size(kotlin.math.abs(last.x - first.x) * size.width, kotlin.math.abs(last.y - first.y) * size.height),
-                        style = Stroke(width = widthPx)
-                    )
-                    DrawTool.LASER -> drawCircle(Color.Red, radius = 14f, center = Offset(last.x * size.width, last.y * size.height))
-                    else -> {
-                        val path = Path().apply {
-                            moveTo(first.x * size.width, first.y * size.height)
-                            stroke.points.drop(1).forEach { pt -> lineTo(pt.x * size.width, pt.y * size.height) }
-                        }
-                        drawPath(path, drawCol, style = Stroke(width = widthPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                }
+                drawStrokeVector(stroke, opaqueEraser = true)
             }
         }
     }
