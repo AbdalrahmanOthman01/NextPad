@@ -46,6 +46,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -58,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -105,9 +107,13 @@ import com.nextpad.client.protocol.PointerEventPacket
 import com.nextpad.client.protocol.StylusAction
 import com.nextpad.client.protocol.StylusEventPacket
 import com.nextpad.client.protocol.StylusTool
+import com.nextpad.client.protocol.ProtocolConstants
 import com.nextpad.client.transport.ConnectionState
 import com.nextpad.client.transport.NextPadClient
 import com.nextpad.client.ui.theme.NextPadTheme
+import com.nextpad.client.update.AppUpdater
+import com.nextpad.client.update.ReleaseHistoryItem
+import com.nextpad.client.update.UpdateLogic
 import kotlinx.coroutines.launch
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -118,10 +124,66 @@ private enum class NavTab { CONNECT, DISPLAY, DRAWING, TOUCHPAD, CONTROLS, SETTI
 @Composable
 fun NextPadApp(context: Context) {
     val repo = remember { SettingsRepository(context) }
+    val updater = remember { AppUpdater(context) }
+    val appScope = rememberCoroutineScope()
     var settings by remember { mutableStateOf(repo.loadSettings()) }
     var deckButtons by remember { mutableStateOf(repo.loadDeckButtons()) }
     var selectedTab by remember { mutableStateOf(NavTab.CONNECT) }
     var showOnboarding by remember { mutableStateOf(!settings.onboardingCompleted) }
+
+    var updateHistory by remember { mutableStateOf(updater.loadCachedHistory()) }
+    var availableUpdate by remember { mutableStateOf<ReleaseHistoryItem?>(null) }
+    var showUpdatePrompt by remember { mutableStateOf(false) }
+    var updateStatusText by remember { mutableStateOf("Installed: v${ProtocolConstants.APP_VERSION}") }
+    var checkingUpdates by remember { mutableStateOf(false) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+
+    fun triggerUpdateCheck(showPopupIfFound: Boolean) {
+        if (checkingUpdates) return
+        appScope.launch {
+            checkingUpdates = true
+            updateStatusText = "Checking GitHub Releases..."
+            val outcome = updater.checkForUpdates()
+            updateHistory = outcome.history
+            updateStatusText = outcome.statusMessage
+            if (outcome.updateAvailable && outcome.latestRelease != null) {
+                availableUpdate = outcome.latestRelease
+                if (showPopupIfFound) showUpdatePrompt = true
+            } else {
+                availableUpdate = null
+            }
+            checkingUpdates = false
+        }
+    }
+
+    fun acceptAndInstallUpdate(release: ReleaseHistoryItem) {
+        if (downloadingUpdate) return
+        appScope.launch {
+            downloadingUpdate = true
+            downloadProgress = 0f
+            updateStatusText = "Downloading ${release.tagName} from GitHub..."
+            runCatching {
+                val apkFile = updater.downloadApk(release) { pct -> downloadProgress = pct }
+                val launched = updater.launchApkInstaller(apkFile)
+                updateStatusText = if (launched) {
+                    "Installer opened for ${release.tagName}. Tap Install to finish."
+                } else {
+                    "Enable 'Allow from this source' for NEXTPAD, then tap Accept & Install again."
+                }
+            }.onFailure { err ->
+                updateStatusText = "Update failed: ${err.message}"
+                Toast.makeText(context, "Update failed: ${err.message}", Toast.LENGTH_LONG).show()
+            }
+            downloadingUpdate = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (settings.autoCheckUpdates) {
+            triggerUpdateCheck(showPopupIfFound = true)
+        }
+    }
 
     val client = remember {
         NextPadClient(context) { token ->
@@ -248,12 +310,20 @@ fun NextPadApp(context: Context) {
                     NavTab.SETTINGS -> SettingsScreen(
                         settings = settings,
                         telemetry = telemetry,
+                        updateHistory = updateHistory,
+                        availableUpdate = availableUpdate,
+                        updateStatusText = updateStatusText,
+                        checkingUpdates = checkingUpdates,
+                        downloadingUpdate = downloadingUpdate,
+                        downloadProgress = downloadProgress,
                         onSettingsChange = {
                             updateSettings(it)
                             if (connState == ConnectionState.CONNECTED) {
                                 client.sendDisplayConfig(it)
                             }
                         },
+                        onCheckUpdates = { triggerUpdateCheck(showPopupIfFound = true) },
+                        onAcceptUpdate = { rel -> acceptAndInstallUpdate(rel) },
                         onLaunchOnboarding = { showOnboarding = true },
                         tr = ::tr
                     )
@@ -290,6 +360,39 @@ fun NextPadApp(context: Context) {
                 },
                 dismissButton = {
                     TextButton(onClick = { client.disconnect() }) { Text(tr("cancel")) }
+                }
+            )
+        }
+
+        if (showUpdatePrompt && availableUpdate != null) {
+            val rel = availableUpdate!!
+            AlertDialog(
+                onDismissRequest = { if (!downloadingUpdate) showUpdatePrompt = false },
+                title = { Text("${tr("update_available")}: ${rel.tagName}", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(rel.title, fontWeight = FontWeight.SemiBold)
+                        Text(rel.releaseNotes, fontSize = 13.sp)
+                        if (downloadingUpdate) {
+                            LinearProgressIndicator(
+                                progress = { downloadProgress },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("${(downloadProgress * 100).toInt()}%", fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !downloadingUpdate,
+                        onClick = { acceptAndInstallUpdate(rel) }
+                    ) { Text(tr("accept_update")) }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !downloadingUpdate,
+                        onClick = { showUpdatePrompt = false }
+                    ) { Text(tr("cancel")) }
                 }
             )
         }
@@ -1042,7 +1145,15 @@ private fun ControlDeckScreen(
 private fun SettingsScreen(
     settings: ClientSettings,
     telemetry: com.nextpad.client.transport.ClientTelemetry,
+    updateHistory: List<ReleaseHistoryItem>,
+    availableUpdate: ReleaseHistoryItem?,
+    updateStatusText: String,
+    checkingUpdates: Boolean,
+    downloadingUpdate: Boolean,
+    downloadProgress: Float,
     onSettingsChange: (ClientSettings) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onAcceptUpdate: (ReleaseHistoryItem) -> Unit,
     onLaunchOnboarding: () -> Unit,
     tr: (String) -> String
 ) {
@@ -1143,6 +1254,80 @@ private fun SettingsScreen(
                     Text("Device ID: ${settings.deviceId}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = onLaunchOnboarding) { Text("Re-open Setup Guide") }
+                }
+            }
+        }
+
+        // Updates & Update History Card
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("updates_title"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(updateStatusText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("auto_updates"), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = settings.autoCheckUpdates,
+                            onCheckedChange = { onSettingsChange(settings.copy(autoCheckUpdates = it)) }
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FilledTonalButton(
+                            enabled = !checkingUpdates && !downloadingUpdate,
+                            onClick = onCheckUpdates,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(if (checkingUpdates) "..." else tr("check_updates")) }
+
+                        if (availableUpdate != null) {
+                            Button(
+                                enabled = !downloadingUpdate,
+                                onClick = { onAcceptUpdate(availableUpdate) },
+                                modifier = Modifier.weight(1f)
+                            ) { Text(tr("accept_update")) }
+                        }
+                    }
+
+                    if (downloadingUpdate) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr("update_history"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    updateHistory.forEach { rel ->
+                        val current = ProtocolConstants.APP_VERSION
+                        val badge = when {
+                            UpdateLogic.isNewerVersion(rel.version, current) -> "NEW"
+                            UpdateLogic.normalizeVersion(rel.version) == UpdateLogic.normalizeVersion(current) -> "INSTALLED"
+                            else -> "PREVIOUS"
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("${rel.tagName}  [$badge]", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text(rel.publishedAt, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(rel.title, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+                            Text(rel.releaseNotes, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }

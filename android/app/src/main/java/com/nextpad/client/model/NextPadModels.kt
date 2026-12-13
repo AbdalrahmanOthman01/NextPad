@@ -47,6 +47,7 @@ data class ClientSettings(
     val pressureGamma: Float = 1.0f,
     val pointerSensitivity: Float = 1.4f,
     val onboardingCompleted: Boolean = false,
+    val autoCheckUpdates: Boolean = true,
     val deviceId: String = UUID.randomUUID().toString().take(12),
     val savedToken: String = ""
 )
@@ -74,6 +75,7 @@ class SettingsRepository(context: Context) {
             pressureGamma = prefs.getFloat("pressureGamma", 1.0f),
             pointerSensitivity = prefs.getFloat("pointerSensitivity", 1.4f),
             onboardingCompleted = prefs.getBoolean("onboardingCompleted", false),
+            autoCheckUpdates = prefs.getBoolean("autoCheckUpdates", true),
             deviceId = devId,
             savedToken = prefs.getString("savedToken", "") ?: ""
         )
@@ -92,6 +94,7 @@ class SettingsRepository(context: Context) {
             .putFloat("pressureGamma", s.pressureGamma)
             .putFloat("pointerSensitivity", s.pointerSensitivity)
             .putBoolean("onboardingCompleted", s.onboardingCompleted)
+            .putBoolean("autoCheckUpdates", s.autoCheckUpdates)
             .putString("deviceId", s.deviceId)
             .putString("savedToken", s.savedToken)
             .apply()

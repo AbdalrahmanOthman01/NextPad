@@ -11,6 +11,7 @@ using NextPad.Core.Localization;
 using NextPad.Core.Models;
 using NextPad.Core.Protocol;
 using NextPad.Core.Services;
+using NextPad.Core.Updates;
 using NextPad.Host.Services;
 
 namespace NextPad.Host.UI;
@@ -25,11 +26,15 @@ public partial class MainWindow : Window
     private readonly InputInjectionService _inputService;
     private readonly AdbBridgeService _adbService;
     private readonly TransportServerService _transportServer;
+    private readonly UpdateService _updateService;
     private readonly DispatcherTimer _uiTimer;
     private readonly DispatcherTimer _usbTimer;
     private AnnotationOverlayWindow? _overlayWindow;
     private bool _isInitializing = true;
     private TelemetryReportMessage? _lastClientTelemetry;
+    private ReleaseHistoryEntry? _pendingUpdateRelease;
+
+    private sealed record UpdateHistoryViewItem(string Header, string Notes);
 
     public MainWindow()
     {
@@ -46,6 +51,7 @@ public partial class MainWindow : Window
         _captureService = new ScreenCaptureService(_displayService, _telemetry);
         _inputService = new InputInjectionService(_displayService);
         _adbService = new AdbBridgeService(AppendLog);
+        _updateService = new UpdateService(appDataDir, AppendLog);
         _transportServer = new TransportServerService(
             _settings,
             SaveSettings,
@@ -80,9 +86,12 @@ public partial class MainWindow : Window
             RefreshDriverStatus();
             RefreshTrustedDevicesList();
             RefreshControlDeckList();
+            RenderUpdateHistory(_updateService.LoadCachedHistory());
             await ScanUsbDevicesAsync();
             if (!_settings.OnboardingCompleted)
                 OnboardingOverlay.Visibility = Visibility.Visible;
+            if (_settings.AutoCheckUpdates)
+                _ = CheckForUpdatesAsync(silentIfUpToDate: true);
         };
 
         Closing += (_, _) =>
@@ -92,6 +101,7 @@ public partial class MainWindow : Window
             _overlayWindow?.Close();
             _transportServer.Dispose();
             _inputService.Dispose();
+            _updateService.Dispose();
             SaveSettings();
         };
 
@@ -115,6 +125,8 @@ public partial class MainWindow : Window
         PalmRejectionCheck.IsChecked = _settings.EnablePalmRejection;
         GesturesCheck.IsChecked = _settings.EnableGestures;
         ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
+        AutoCheckUpdatesCheck.IsChecked = _settings.AutoCheckUpdates;
+        UpdateStatusText.Text = $"Installed: v{ProtocolConstants.AppVersion}";
         PressureGammaSlider.Value = _settings.PressureCurve.Gamma;
         SmoothingSlider.Value = _settings.InputSmoothing;
         PointerSensitivitySlider.Value = _settings.PointerSensitivity;
@@ -183,6 +195,12 @@ public partial class MainWindow : Window
         ThemeLabel.Text = T("Theme");
         TransportModeLabel.Text = T("TransportMode");
         ClipboardSyncCheck.Content = T("ClipboardSync");
+        AutoCheckUpdatesCheck.Content = T("AutoCheckUpdates");
+        UpdatesTitleLabel.Text = T("UpdatesTitle");
+        CheckUpdatesBtn.Content = T("CheckUpdates");
+        SettingsAcceptUpdateBtn.Content = T("AcceptUpdate");
+        HomeAcceptUpdateBtn.Content = T("AcceptUpdate");
+        UpdateHistoryLabel.Text = T("UpdateHistory");
         RunOnboardingBtn.Content = T("RunOnboarding");
         TrustedDevicesLabel.Text = T("TrustedDevices");
         RemoveDeviceBtn.Content = T("RemoveDevice");
@@ -650,7 +668,107 @@ public partial class MainWindow : Window
     {
         if (_isInitializing) return;
         _settings.EnableClipboardSync = ClipboardSyncCheck.IsChecked == true;
+        _settings.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;
         SaveSettings();
+    }
+
+    private void RenderUpdateHistory(List<ReleaseHistoryEntry> history)
+    {
+        var current = ProtocolConstants.AppVersion;
+        var items = history.Select(r =>
+        {
+            var badge = UpdateLogic.IsNewerVersion(r.Version, current)
+                ? "[NEW UPDATE]"
+                : UpdateLogic.NormalizeVersion(r.Version) == UpdateLogic.NormalizeVersion(current)
+                    ? "[INSTALLED]"
+                    : "[PREVIOUS]";
+            var header = $"{r.TagName}  {badge}  •  {r.PublishedAtUtc.ToLocalTime():yyyy-MM-dd}  —  {r.Title}";
+            return new UpdateHistoryViewItem(header, r.ReleaseNotes);
+        }).ToList();
+
+        UpdateHistoryList.ItemsSource = items;
+    }
+
+    private async Task CheckForUpdatesAsync(bool silentIfUpToDate)
+    {
+        CheckUpdatesBtn.IsEnabled = false;
+        if (!silentIfUpToDate)
+            UpdateStatusText.Text = "Checking GitHub Releases...";
+
+        try
+        {
+            var result = await _updateService.CheckForUpdatesAsync();
+            RenderUpdateHistory(result.History);
+            UpdateStatusText.Text = result.StatusMessage;
+
+            if (result.UpdateAvailable && result.LatestRelease is not null)
+            {
+                _pendingUpdateRelease = result.LatestRelease;
+                SettingsAcceptUpdateBtn.Visibility = Visibility.Visible;
+                HomeUpdateBanner.Visibility = Visibility.Visible;
+                HomeUpdateTitleText.Text = $"Update Available: {result.LatestRelease.TagName}";
+                HomeUpdateDetailText.Text = $"{result.LatestRelease.Title} — Click Accept to download and install directly from GitHub.";
+            }
+            else
+            {
+                _pendingUpdateRelease = null;
+                SettingsAcceptUpdateBtn.Visibility = Visibility.Collapsed;
+                HomeUpdateBanner.Visibility = Visibility.Collapsed;
+            }
+        }
+        finally
+        {
+            CheckUpdatesBtn.IsEnabled = true;
+        }
+    }
+
+    private async void CheckUpdatesBtn_Click(object sender, RoutedEventArgs e)
+    {
+        await CheckForUpdatesAsync(silentIfUpToDate: false);
+    }
+
+    private async void AcceptUpdateBtn_Click(object sender, RoutedEventArgs e)
+    {
+        var release = _pendingUpdateRelease;
+        if (release is null) return;
+
+        var confirm = System.Windows.MessageBox.Show(
+            $"Download and install NEXTPAD {release.TagName} directly from GitHub?\n\n{release.ReleaseNotes}\n\nNEXTPAD will automatically restart after the download completes.",
+            $"Install NEXTPAD {release.TagName}",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (confirm != MessageBoxResult.Yes) return;
+
+        HomeAcceptUpdateBtn.IsEnabled = false;
+        SettingsAcceptUpdateBtn.IsEnabled = false;
+        CheckUpdatesBtn.IsEnabled = false;
+        UpdateProgressBar.Visibility = Visibility.Visible;
+        UpdateProgressBar.Value = 0;
+        UpdateStatusText.Text = $"Downloading {release.TagName} from GitHub...";
+
+        try
+        {
+            var progress = new Progress<double>(pct =>
+            {
+                UpdateProgressBar.Value = pct;
+                UpdateStatusText.Text = $"Downloading {release.TagName}: {pct:0}%";
+            });
+
+            var stagedExe = await _updateService.DownloadAndStageUpdateAsync(release, progress);
+            UpdateStatusText.Text = "Applying update and restarting NEXTPAD...";
+            _updateService.LaunchSelfUpdaterAndPrepareExit(stagedExe);
+            System.Windows.Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            UpdateStatusText.Text = $"Update failed: {ex.Message}";
+            AppendLog($"[Updates] Download/install error: {ex.Message}");
+            HomeAcceptUpdateBtn.IsEnabled = true;
+            SettingsAcceptUpdateBtn.IsEnabled = true;
+            CheckUpdatesBtn.IsEnabled = true;
+            UpdateProgressBar.Visibility = Visibility.Collapsed;
+        }
     }
 
     private void RunOnboardingBtn_Click(object sender, RoutedEventArgs e)

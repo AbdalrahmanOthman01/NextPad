@@ -77,7 +77,12 @@ public static class LocalizationCatalog
             ["OnboardingStep2"] = "2. Open NextPad on Android and enter the 6-digit Pairing PIN shown on Home.",
             ["OnboardingStep3"] = "3. Choose Mirroring or install the optional Virtual Display Driver for Extended Desktop.",
             ["GetStarted"] = "Get Started",
-            ["Skip"] = "Skip"
+            ["Skip"] = "Skip",
+            ["UpdatesTitle"] = "Updates & Update History",
+            ["CheckUpdates"] = "Check for Updates",
+            ["AcceptUpdate"] = "Accept & Install Update",
+            ["AutoCheckUpdates"] = "Check GitHub for updates on startup (when online)",
+            ["UpdateHistory"] = "Update History"
         },
         ["ar"] = new()
         {
@@ -141,7 +146,12 @@ public static class LocalizationCatalog
             ["OnboardingStep2"] = "٢. افتح تطبيق NextPad على أندرويد وأدخل رمز الاقتران المكوّن من ٦ أرقام.",
             ["OnboardingStep3"] = "٣. اختر عكس الشاشة أو ثبّت تعريف الشاشة الافتراضية لتوسيع سطح المكتب.",
             ["GetStarted"] = "ابدأ الآن",
-            ["Skip"] = "تخطي"
+            ["Skip"] = "تخطي",
+            ["UpdatesTitle"] = "التحديثات وسجل الإصدارات",
+            ["CheckUpdates"] = "التحقق من التحديثات",
+            ["AcceptUpdate"] = "قبول وتثبيت التحديث",
+            ["AutoCheckUpdates"] = "التحقق من تحديثات GitHub عند التشغيل (عند توفر الإنترنت)",
+            ["UpdateHistory"] = "سجل التحديثات"
         },
         ["fr"] = new()
         {

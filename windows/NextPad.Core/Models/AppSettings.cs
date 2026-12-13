@@ -87,6 +87,7 @@ public sealed class AppSettings
     public int SelectedMonitorIndex { get; set; } = 0;
     public string DisplayMode { get; set; } = "mirror"; // "mirror" or "extended"
     public bool OnboardingCompleted { get; set; } = false;
+    public bool AutoCheckUpdates { get; set; } = true;
     public bool EnableClipboardSync { get; set; } = true;
     public bool EnablePalmRejection { get; set; } = true;
     public float InputSmoothing { get; set; } = 0.15f;

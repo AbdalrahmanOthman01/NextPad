@@ -50,7 +50,13 @@ object StringsCatalog {
             "onboarding_title" to "Welcome to NEXTPAD",
             "onboarding_body" to "Use your Android device as a low-latency USB display, drawing tablet, whiteboard, and touchpad for Windows — completely offline.",
             "get_started" to "Get Started",
-            "skip" to "Skip"
+            "skip" to "Skip",
+            "updates_title" to "Updates & Update History",
+            "check_updates" to "Check for Updates",
+            "accept_update" to "Accept & Install Update",
+            "auto_updates" to "Check GitHub updates on launch (when online)",
+            "update_history" to "Update History",
+            "update_available" to "New Update Available"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -90,7 +96,13 @@ object StringsCatalog {
             "onboarding_title" to "مرحباً بك في NEXTPAD",
             "onboarding_body" to "استخدم جهاز أندرويد كشاشة ويندوز، لوح رسم احترافي، سبورة شرح، ولوحة لمس — بالكامل دون إنترنت.",
             "get_started" to "ابدأ الآن",
-            "skip" to "تخطي"
+            "skip" to "تخطي",
+            "updates_title" to "التحديثات وسجل الإصدارات",
+            "check_updates" to "التحقق من التحديثات",
+            "accept_update" to "قبول وتثبيت التحديث",
+            "auto_updates" to "التحقق من تحديثات GitHub عند التشغيل (عند توفر الإنترنت)",
+            "update_history" to "سجل التحديثات",
+            "update_available" to "يتوفر تحديث جديد"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",

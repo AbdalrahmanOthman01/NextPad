@@ -13,6 +13,7 @@ import com.nextpad.client.protocol.StylusAction
 import com.nextpad.client.protocol.StylusEventPacket
 import com.nextpad.client.protocol.StylusTool
 import com.nextpad.client.protocol.VideoFramePacket
+import com.nextpad.client.update.UpdateLogic
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -110,5 +111,39 @@ class ProtocolAndInputTest {
         assertFalse(StringsCatalog.isRtl("en"))
         assertEquals("اتصال", StringsCatalog.t("ar", "nav_connect"))
         assertEquals("Connect", StringsCatalog.t("en", "nav_connect"))
+    }
+
+    @Test
+    fun updateLogic_semVerTrustCheckAndReleaseParsing() {
+        assertTrue(UpdateLogic.isNewerVersion("v1.2.0", "1.1.0"))
+        assertFalse(UpdateLogic.isNewerVersion("1.1.0", "1.1.0"))
+        assertFalse(UpdateLogic.isNewerVersion("1.0.0", "1.1.0"))
+
+        assertTrue(UpdateLogic.isTrustedDownloadUrl("https://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.1.0/NextPad.apk"))
+        assertFalse(UpdateLogic.isTrustedDownloadUrl("http://evil.example.com/NextPad.apk"))
+
+        val json = """
+            [
+              {
+                "tag_name": "v1.2.0",
+                "name": "NEXTPAD v1.2.0",
+                "body": "New update",
+                "draft": false,
+                "published_at": "2026-12-15T10:00:00Z",
+                "html_url": "https://github.com/AbdalrahmanOthman01/NextPad/releases/tag/v1.2.0",
+                "assets": [
+                  {
+                    "name": "NextPad.apk",
+                    "size": 41000000,
+                    "browser_download_url": "https://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.2.0/NextPad.apk"
+                  }
+                ]
+              }
+            ]
+        """.trimIndent()
+        val parsed = UpdateLogic.parseGitHubReleasesJson(json)
+        assertEquals(1, parsed.size)
+        assertEquals("1.2.0", parsed[0].version)
+        assertNotNull(parsed[0].apkUrl)
     }
 }

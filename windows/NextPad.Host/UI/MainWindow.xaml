@@ -133,6 +133,19 @@
                 <StackPanel>
                     <TextBlock x:Name="HomeHeaderText" Text="Home" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
 
+                    <!-- Update Available Banner (Hidden unless newer GitHub release is found) -->
+                    <Border x:Name="HomeUpdateBanner" Style="{StaticResource CardStyle}" Visibility="Collapsed" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1.5">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="HomeAcceptUpdateBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Accept &amp; Install Update" Click="AcceptUpdateBtn_Click"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock x:Name="HomeUpdateTitleText" Text="New Update Available" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                <TextBlock x:Name="HomeUpdateDetailText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
                     <!-- Pairing & Quick Connect Card -->
                     <Border Style="{StaticResource CardStyle}">
                         <Grid>
@@ -428,9 +441,44 @@
                                 <ComboBoxItem Content="Local Wi-Fi Only" Tag="WifiOnly"/>
                             </ComboBox>
 
-                            <CheckBox x:Name="ClipboardSyncCheck" Content="Offline Clipboard Sync" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+                            <CheckBox x:Name="ClipboardSyncCheck" Content="Offline Clipboard Sync" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+                            <CheckBox x:Name="AutoCheckUpdatesCheck" Content="Check GitHub for updates on startup (when online)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
 
                             <Button x:Name="RunOnboardingBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Launch Setup Wizard" HorizontalAlignment="Left" Click="RunOnboardingBtn_Click"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Updates & Update History Card -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock x:Name="UpdatesTitleLabel" Text="Updates &amp; Update History" FontSize="16" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="UpdateStatusText" Text="Installed: v1.1.0" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button x:Name="CheckUpdatesBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Check for Updates" Click="CheckUpdatesBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="SettingsAcceptUpdateBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Accept &amp; Install Update" Visibility="Collapsed" Click="AcceptUpdateBtn_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <ProgressBar x:Name="UpdateProgressBar" Height="8" Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" Margin="0,0,0,10"/>
+
+                            <TextBlock x:Name="UpdateHistoryLabel" Text="Update History" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,4,0,6"/>
+                            <ListBox x:Name="UpdateHistoryList" MinHeight="160" MaxHeight="260"
+                                     Background="{DynamicResource SurfaceAltBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource BorderSubtleBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="8" Margin="0,2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Header}" FontWeight="SemiBold" FontSize="13"/>
+                                                <TextBlock Text="{Binding Notes}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                         </StackPanel>
                     </Border>
                 </StackPanel>

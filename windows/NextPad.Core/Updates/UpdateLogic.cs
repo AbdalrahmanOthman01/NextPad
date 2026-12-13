@@ -1,0 +1,165 @@
+using System.Text.Json;
+
+namespace NextPad.Core.Updates;
+
+public sealed record ReleaseHistoryEntry(
+    string TagName,
+    string Version,
+    string Title,
+    string ReleaseNotes,
+    DateTimeOffset PublishedAtUtc,
+    string HtmlUrl,
+    string? WindowsAssetUrl,
+    long WindowsAssetSizeBytes,
+    string? AndroidAssetUrl,
+    long AndroidAssetSizeBytes
+);
+
+public sealed record UpdateCheckResult(
+    bool Succeeded,
+    bool UpdateAvailable,
+    string CurrentVersion,
+    ReleaseHistoryEntry? LatestRelease,
+    List<ReleaseHistoryEntry> History,
+    string StatusMessage
+);
+
+public static class UpdateLogic
+{
+    public const string RepoOwner = "AbdalrahmanOthman01";
+    public const string RepoName = "NextPad";
+    public const string ReleasesApiUrl = $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases?per_page=20";
+
+    private static readonly string[] AllowedDownloadPrefixes =
+    [
+        $"https://github.com/{RepoOwner}/{RepoName}/releases/download/",
+        "https://objects.githubusercontent.com/",
+        "https://release-assets.githubusercontent.com/"
+    ];
+
+    public static string NormalizeVersion(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "0.0.0";
+        var cleaned = raw.Trim();
+        if (cleaned.StartsWith('v') || cleaned.StartsWith('V'))
+            cleaned = cleaned[1..];
+        var dashIdx = cleaned.IndexOf('-');
+        if (dashIdx >= 0) cleaned = cleaned[..dashIdx];
+        return cleaned;
+    }
+
+    public static bool IsNewerVersion(string candidateRaw, string currentRaw)
+    {
+        var c = ParseSemVer(candidateRaw);
+        var cur = ParseSemVer(currentRaw);
+        if (c.Major != cur.Major) return c.Major > cur.Major;
+        if (c.Minor != cur.Minor) return c.Minor > cur.Minor;
+        return c.Patch > cur.Patch;
+    }
+
+    public static (int Major, int Minor, int Patch) ParseSemVer(string? raw)
+    {
+        var norm = NormalizeVersion(raw);
+        var parts = norm.Split('.');
+        int major = parts.Length > 0 && int.TryParse(parts[0], out var m) ? m : 0;
+        int minor = parts.Length > 1 && int.TryParse(parts[1], out var n) ? n : 0;
+        int patch = parts.Length > 2 && int.TryParse(parts[2], out var p) ? p : 0;
+        return (major, minor, patch);
+    }
+
+    public static bool IsTrustedDownloadUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return false;
+        return AllowedDownloadPrefixes.Any(prefix =>
+            url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static List<ReleaseHistoryEntry> ParseGitHubReleasesJson(string json)
+    {
+        var list = new List<ReleaseHistoryEntry>();
+        using var doc = JsonDocument.Parse(json);
+        if (doc.RootElement.ValueKind != JsonValueKind.Array) return list;
+
+        foreach (var item in doc.RootElement.EnumerateArray())
+        {
+            if (item.TryGetProperty("draft", out var draftProp) && draftProp.GetBoolean())
+                continue;
+
+            var tag = item.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+            var name = item.TryGetProperty("name", out var n) ? n.GetString() ?? tag : tag;
+            var body = item.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+            var htmlUrl = item.TryGetProperty("html_url", out var h) ? h.GetString() ?? "" : "";
+            var publishedStr = item.TryGetProperty("published_at", out var p) ? p.GetString() : null;
+            var publishedAt = DateTimeOffset.TryParse(publishedStr, out var dt) ? dt : DateTimeOffset.UtcNow;
+
+            string? winUrl = null;
+            long winSize = 0;
+            string? andUrl = null;
+            long andSize = 0;
+
+            if (item.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var asset in assets.EnumerateArray())
+                {
+                    var assetName = asset.TryGetProperty("name", out var an) ? an.GetString() ?? "" : "";
+                    var dlUrl = asset.TryGetProperty("browser_download_url", out var du) ? du.GetString() : null;
+                    var size = asset.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var szVal) ? szVal : 0L;
+
+                    if (assetName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && IsTrustedDownloadUrl(dlUrl))
+                    {
+                        winUrl = dlUrl;
+                        winSize = size;
+                    }
+                    else if (assetName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && IsTrustedDownloadUrl(dlUrl))
+                    {
+                        andUrl = dlUrl;
+                        andSize = size;
+                    }
+                }
+            }
+
+            list.Add(new ReleaseHistoryEntry(
+                TagName: tag,
+                Version: NormalizeVersion(tag),
+                Title: string.IsNullOrWhiteSpace(name) ? tag : name,
+                ReleaseNotes: string.IsNullOrWhiteSpace(body) ? "Bug fixes and improvements." : body,
+                PublishedAtUtc: publishedAt,
+                HtmlUrl: htmlUrl,
+                WindowsAssetUrl: winUrl,
+                WindowsAssetSizeBytes: winSize,
+                AndroidAssetUrl: andUrl,
+                AndroidAssetSizeBytes: andSize
+            ));
+        }
+
+        return list;
+    }
+
+    public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
+    [
+        new(
+            TagName: "v1.1.0",
+            Version: "1.1.0",
+            Title: "NEXTPAD v1.1.0 — In-App GitHub Updater & Update History",
+            ReleaseNotes: "- Automatic & manual GitHub update checker with one-click accept & install\n- Full offline-cached Update History / Changelog viewer on Windows and Android\n- Verified PE/APK download validation and safe self-replacement",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 0, 0, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.1.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.1.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.1.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
+            TagName: "v1.0.0",
+            Version: "1.0.0",
+            Title: "NEXTPAD v1.0.0 — Initial Release",
+            ReleaseNotes: "- USB-first (ADB auto-tunnel) & local Wi-Fi, 100% offline\n- Screen mirroring + Windows IddCx Virtual Display driver module\n- Native stylus pressure/tilt/hover/palm rejection + Windows Ink\n- Whiteboard with PNG/PDF export, Touchpad, Control Deck, Arabic RTL & Dark/Light themes",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 13, 21, 50, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.0.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.0.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.0.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        )
+    ];
+}

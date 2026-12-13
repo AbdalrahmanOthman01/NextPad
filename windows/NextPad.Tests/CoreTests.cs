@@ -4,6 +4,7 @@ using NextPad.Core.Models;
 using NextPad.Core.Protocol;
 using NextPad.Core.Security;
 using NextPad.Core.Services;
+using NextPad.Core.Updates;
 using Xunit;
 
 namespace NextPad.Tests;
@@ -161,5 +162,54 @@ public sealed class CoreTests
         {
             Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void UpdateLogic_VersionComparisonUrlAllowlistAndReleaseParsing()
+    {
+        Assert.True(UpdateLogic.IsNewerVersion("v1.1.0", "1.0.0"));
+        Assert.True(UpdateLogic.IsNewerVersion("2.0.0", "1.9.9"));
+        Assert.False(UpdateLogic.IsNewerVersion("v1.1.0", "1.1.0"));
+        Assert.False(UpdateLogic.IsNewerVersion("1.0.0", "1.1.0"));
+
+        Assert.True(UpdateLogic.IsTrustedDownloadUrl("https://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.1.0/NextPad.exe"));
+        Assert.False(UpdateLogic.IsTrustedDownloadUrl("http://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.1.0/NextPad.exe"));
+        Assert.False(UpdateLogic.IsTrustedDownloadUrl("https://evil.example.com/NextPad.exe"));
+
+        const string sampleJson = """
+        [
+          {
+            "tag_name": "v1.2.0",
+            "name": "NEXTPAD v1.2.0",
+            "body": "Performance improvements",
+            "draft": false,
+            "published_at": "2026-12-15T10:00:00Z",
+            "html_url": "https://github.com/AbdalrahmanOthman01/NextPad/releases/tag/v1.2.0",
+            "assets": [
+              {
+                "name": "NextPad.exe",
+                "size": 75000000,
+                "browser_download_url": "https://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.2.0/NextPad.exe"
+              },
+              {
+                "name": "NextPad.apk",
+                "size": 40000000,
+                "browser_download_url": "https://github.com/AbdalrahmanOthman01/NextPad/releases/download/v1.2.0/NextPad.apk"
+              }
+            ]
+          },
+          {
+            "tag_name": "v9.9.9-draft",
+            "draft": true,
+            "assets": []
+          }
+        ]
+        """;
+
+        var parsed = UpdateLogic.ParseGitHubReleasesJson(sampleJson);
+        Assert.Single(parsed);
+        Assert.Equal("1.2.0", parsed[0].Version);
+        Assert.NotNull(parsed[0].WindowsAssetUrl);
+        Assert.NotNull(parsed[0].AndroidAssetUrl);
     }
 }
