@@ -293,5 +293,13 @@ public sealed class CoreTests
 
         Assert.Equal("Customize Your UI", LocalizationCatalog.Get("en", "CustomizeUi"));
         Assert.NotEqual("CustomizeUi", LocalizationCatalog.Get("ar", "CustomizeUi"));
+
+        // About & Developers section localization (EN & AR)
+        Assert.Equal("About", LocalizationCatalog.Get("en", "NavAbout"));
+        Assert.NotEqual("NavAbout", LocalizationCatalog.Get("ar", "NavAbout"));
+        Assert.NotEqual("AboutTitle", LocalizationCatalog.Get("en", "AboutTitle"));
+        Assert.NotEqual("AboutTitle", LocalizationCatalog.Get("ar", "AboutTitle"));
+        Assert.NotEqual("Dev1Role", LocalizationCatalog.Get("ar", "Dev1Role"));
+        Assert.NotEqual("Dev2Role", LocalizationCatalog.Get("ar", "Dev2Role"));
     }
 }

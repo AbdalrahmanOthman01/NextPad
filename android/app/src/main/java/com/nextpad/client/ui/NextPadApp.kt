@@ -1,6 +1,8 @@
 package com.nextpad.client.ui
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.view.MotionEvent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -94,10 +96,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nextpad.client.R
 import com.nextpad.client.export.WhiteboardExporter
 import com.nextpad.client.input.InputProcessor
 import com.nextpad.client.model.ClientSettings
@@ -414,6 +418,15 @@ fun NextPadApp(
                         onCheckUpdates = { triggerUpdateCheck(showPopupIfFound = true) },
                         onAcceptUpdate = { rel -> acceptAndInstallUpdate(rel) },
                         onLaunchOnboarding = { showOnboarding = true },
+                        onOpenUrl = { url ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            }
+                        },
                         tr = ::tr
                     )
                 }
@@ -1881,6 +1894,7 @@ private fun SettingsScreen(
     onCheckUpdates: () -> Unit,
     onAcceptUpdate: (ReleaseHistoryItem) -> Unit,
     onLaunchOnboarding: () -> Unit,
+    onOpenUrl: (String) -> Unit,
     tr: (String) -> String
 ) {
     LazyColumn(
@@ -2145,6 +2159,178 @@ private fun SettingsScreen(
                             Text(rel.title, fontWeight = FontWeight.Medium, fontSize = 12.sp)
                             Text(rel.releaseNotes, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
+                    }
+                }
+            }
+        }
+
+        // About & Developers Card (Abdalrahman Othman + Antigravity)
+        item {
+            NextPadSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "👥 ${tr("about_title")}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                "v${ProtocolConstants.APP_VERSION} • MIT",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    Text(
+                        tr("about_subtitle"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Developer 1: Abdalrahman Othman
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenUrl("https://github.com/AbdalrahmanOthman01") },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.dev_abdalrahman),
+                                contentDescription = "Abdalrahman Othman",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        2.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    "Abdalrahman Othman",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    tr("dev1_role"),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    tr("dev1_bio"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "@AbdalrahmanOthman01 ↗",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+
+                    // Developer 2: Antigravity
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenUrl("https://github.com/AbdalrahmanOthman01/NextPad") },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            Color(0xFF6366F1).copy(alpha = 0.30f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_antigravity_logo),
+                                contentDescription = "Antigravity Logo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        2.dp,
+                                        Color(0xFF6366F1).copy(alpha = 0.7f),
+                                        RoundedCornerShape(16.dp)
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(
+                                    "Antigravity",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                                Text(
+                                    tr("dev2_role"),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF818CF8)
+                                )
+                                Text(
+                                    tr("dev2_bio"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    "Google DeepMind • Agentic AI ↗",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF818CF8)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilledTonalButton(
+                            onClick = { onOpenUrl("https://abdalrahmanothman01.github.io/NextPad/") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("🌐 ${tr("open_website")}", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = { onOpenUrl("https://github.com/AbdalrahmanOthman01/NextPad") },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("⭐ ${tr("open_github")}", fontSize = 12.sp) }
                     }
                 }
             }

@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.6.1",
+            Version: "1.6.1",
+            Title: "NEXTPAD v1.6.1 — In-App About & Developers Section",
+            ReleaseNotes: "- Added dedicated About & Developers section inside both Windows Host and Android Client\n- Features Abdalrahman Othman (Creator & Lead Engineer) with embedded portrait and Antigravity (AI Co-Architect & Software Engineer) with vector emblem, offline-ready with EN/AR RTL support and direct Website & GitHub links",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 16, 45, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.6.1",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.1/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.1/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.6.0",
             Version: "1.6.0",
             Title: "NEXTPAD v1.6.0 — Premium UI Redesign, Apple Glass UI & UI Customizer",

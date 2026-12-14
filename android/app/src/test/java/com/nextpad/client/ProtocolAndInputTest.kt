@@ -160,5 +160,9 @@ class ProtocolAndInputTest {
         assertTrue(DrawTool.entries.contains(DrawTool.ERASER))
         assertEquals("Full Display", StringsCatalog.t("en", "full_display"))
         assertEquals("ملء الشاشة", StringsCatalog.t("ar", "full_display"))
+        assertEquals("About NEXTPAD & Developers", StringsCatalog.t("en", "about_title"))
+        assertEquals("عن NEXTPAD والمطورون", StringsCatalog.t("ar", "about_title"))
+        assertTrue(StringsCatalog.t("ar", "dev1_role") != "dev1_role")
+        assertTrue(StringsCatalog.t("ar", "dev2_role") != "dev2_role")
     }
 }

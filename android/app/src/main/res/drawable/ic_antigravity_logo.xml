@@ -1,0 +1,64 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+
+    <!-- Deep Cosmic Indigo Rounded Background -->
+    <path
+        android:pathData="M30,0 L98,0 C114.57,0 128,13.43 128,30 L128,98 C128,114.57 114.57,128 98,128 L30,128 C13.43,128 0,114.57 0,98 L0,30 C0,13.43 13.43,0 30,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="128"
+                android:endY="128"
+                android:type="linear">
+                <item android:color="#FF0F172A" android:offset="0.0" />
+                <item android:color="#FF1E1B4B" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Levitating Antigravity A-Prism -->
+    <path
+        android:pathData="M64,26 L98,96 C99.5,99 97.3,102 94,102 L80.5,102 C78.5,102 76.7,100.8 75.8,99 L64,73.5 L52.2,99 C51.3,100.8 49.5,102 47.5,102 L34,102 C30.7,102 28.5,99 30,96 L64,26 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="20"
+                android:startY="104"
+                android:endX="108"
+                android:endY="20"
+                android:type="linear">
+                <item android:color="#FF3B82F6" android:offset="0.0" />
+                <item android:color="#FF6366F1" android:offset="0.5" />
+                <item android:color="#FF10B981" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Floating Orbit Arc -->
+    <path
+        android:pathData="M36,79 C50,67 78,67 92,79"
+        android:strokeWidth="5.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:startX="64"
+                android:startY="18"
+                android:endX="64"
+                android:endY="84"
+                android:type="linear">
+                <item android:color="#FF93C5FD" android:offset="0.0" />
+                <item android:color="#FF34D399" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Apex Star Spark -->
+    <path
+        android:pathData="M64,16 A5,5 0 1,0 64,26 A5,5 0 1,0 64,16 Z"
+        android:fillColor="#FF93C5FD" />
+</vector>

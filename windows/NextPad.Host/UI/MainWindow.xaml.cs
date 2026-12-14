@@ -312,6 +312,7 @@ public partial class MainWindow : Window
         NavPerfBtn.Content = $"📊  {T("NavPerformance")}";
         NavSettingsBtn.Content = $"⚙️  {T("NavSettings")}";
         NavHelpBtn.Content = $"❓  {T("NavHelp")}";
+        NavAboutBtn.Content = $"👥  {T("NavAbout")}";
 
         HomeHeaderText.Text = T("NavHome");
         DevicesHeaderText.Text = T("NavDevices");
@@ -322,6 +323,15 @@ public partial class MainWindow : Window
         PerformanceHeaderText.Text = T("NavPerformance");
         SettingsHeaderText.Text = T("NavSettings");
         HelpHeaderText.Text = T("NavHelp");
+        AboutHeaderText.Text = T("AboutTitle");
+        AboutSubtitleText.Text = T("AboutSubtitle");
+        AboutVersionBadge.Text = $"v{ProtocolConstants.AppVersion} • MIT License";
+        Dev1RoleText.Text = T("Dev1Role");
+        Dev1BioText.Text = T("Dev1Bio");
+        Dev2RoleText.Text = T("Dev2Role");
+        Dev2BioText.Text = T("Dev2Bio");
+        OpenWebsiteBtn.Content = $"🌐 {T("OpenWebsite")}";
+        OpenGitHubBtn.Content = T("OpenGitHub");
 
         PairingPinLabel.Text = T("PairingPin");
         RegeneratePinBtn.Content = T("RegeneratePin");
@@ -807,6 +817,7 @@ public partial class MainWindow : Window
         PanelPerformance.Visibility = target == "Performance" ? Visibility.Visible : Visibility.Collapsed;
         PanelSettings.Visibility = target == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         PanelHelp.Visibility = target == "Help" ? Visibility.Visible : Visibility.Collapsed;
+        PanelAbout.Visibility = target == "About" ? Visibility.Visible : Visibility.Collapsed;
         SetActiveNavButton(target);
     }
 
@@ -814,12 +825,27 @@ public partial class MainWindow : Window
     {
         var normalStyle = (Style)Resources["NavButtonStyle"];
         var activeStyle = (Style)Resources["NavActiveButtonStyle"];
-        foreach (var b in new[] { NavHomeBtn, NavDevicesBtn, NavDisplayBtn, NavInputBtn, NavDrawingBtn, NavDeckBtn, NavPerfBtn, NavSettingsBtn, NavHelpBtn })
+        foreach (var b in new[] { NavHomeBtn, NavDevicesBtn, NavDisplayBtn, NavInputBtn, NavDrawingBtn, NavDeckBtn, NavPerfBtn, NavSettingsBtn, NavHelpBtn, NavAboutBtn })
         {
             b.Style = string.Equals(b.Tag?.ToString(), activeTag, StringComparison.OrdinalIgnoreCase)
                 ? activeStyle
                 : normalStyle;
         }
+    }
+
+    private void OpenWebsiteBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://abdalrahmanothman01.github.io/NextPad/") { UseShellExecute = true }); } catch { }
+    }
+
+    private void OpenGitHubBtn_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://github.com/AbdalrahmanOthman01/NextPad") { UseShellExecute = true }); } catch { }
+    }
+
+    private void OpenAbdalrahmanGitHub_Click(object sender, RoutedEventArgs e)
+    {
+        try { Process.Start(new ProcessStartInfo("https://github.com/AbdalrahmanOthman01") { UseShellExecute = true }); } catch { }
     }
 
     private void HostToggleButton_Click(object sender, RoutedEventArgs e)

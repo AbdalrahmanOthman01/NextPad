@@ -73,7 +73,15 @@ object StringsCatalog {
             "accent_color" to "Accent Color",
             "corner_style" to "Corner Roundness",
             "layout_density" to "Layout Density",
-            "apple_glass" to "Apple Glass"
+            "apple_glass" to "Apple Glass",
+            "about_title" to "About NEXTPAD & Developers",
+            "about_subtitle" to "USB-first, 100% offline interactive display, graphics tablet & whiteboard — built through human-AI engineering collaboration.",
+            "dev1_role" to "Creator & Lead Engineer",
+            "dev1_bio" to "Product visionary, systems builder, and hardware tester — designed the offline USB-first architecture, real-world stylus validation, and cross-platform experience.",
+            "dev2_role" to "AI Co-Architect & Software Engineer",
+            "dev2_bio" to "Google DeepMind Agentic AI Assistant — co-engineered the NPAD protocol, Windows/Android apps, IddCx virtual display workflow, Apple Glass UI, and website.",
+            "open_website" to "Official Website",
+            "open_github" to "GitHub Repo"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -136,7 +144,15 @@ object StringsCatalog {
             "accent_color" to "اللون الأساسي",
             "corner_style" to "استدارة الزوايا",
             "layout_density" to "كثافة العناصر",
-            "apple_glass" to "زجاج آبل"
+            "apple_glass" to "زجاج آبل",
+            "about_title" to "عن NEXTPAD والمطورون",
+            "about_subtitle" to "شاشة تفاعلية ولوح رسم وسبورة عبر USB بدون إنترنت بالكامل — بُني بتعاون هندسي بين الإنسان والذكاء الاصطناعي.",
+            "dev1_role" to "المؤسس والمهندس الرئيسي",
+            "dev1_bio" to "صاحب الرؤية ومهندس النظام ومختبر الأداء الواقعي — قاد تصميم البنية المحلية عبر USB واختبار القلم الحقيقي وتجربة الاستخدام.",
+            "dev2_role" to "شريك المعمارية وهندسة البرمجيات (AI)",
+            "dev2_bio" to "المساعد الهندسي الذكي من Google DeepMind — شارك في بناء بروتوكول NPAD وتطبيقات ويندوز وأندرويد وتعريف الشاشة الافتراضية وواجهة زجاج آبل والموقع.",
+            "open_website" to "الموقع الرسمي",
+            "open_github" to "مستودع GitHub"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",

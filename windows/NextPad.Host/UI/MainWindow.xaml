@@ -173,6 +173,7 @@
                         <Button x:Name="NavPerfBtn" Style="{StaticResource NavButtonStyle}" Content="📊  Performance" Tag="Performance" Click="NavButton_Click"/>
                         <Button x:Name="NavSettingsBtn" Style="{StaticResource NavButtonStyle}" Content="⚙️  Settings" Tag="Settings" Click="NavButton_Click"/>
                         <Button x:Name="NavHelpBtn" Style="{StaticResource NavButtonStyle}" Content="❓  Help" Tag="Help" Click="NavButton_Click"/>
+                        <Button x:Name="NavAboutBtn" Style="{StaticResource NavButtonStyle}" Content="👥  About" Tag="About" Click="NavButton_Click"/>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -632,6 +633,100 @@
                             </TextBlock>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ABOUT & DEVELOPERS PANEL -->
+            <ScrollViewer x:Name="PanelAbout" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock x:Name="AboutHeaderText" Text="About NEXTPAD &amp; Developers" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+
+                    <!-- Brand & Links Card -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <DockPanel LastChildFill="True">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="OpenWebsiteBtn" Style="{StaticResource PrimaryButtonStyle}" Content="🌐 Official Website" Click="OpenWebsiteBtn_Click" Margin="0,0,8,0"/>
+                                <Button x:Name="OpenGitHubBtn" Style="{StaticResource SecondaryButtonStyle}" Content="GitHub Repository" Click="OpenGitHubBtn_Click"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,14,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <TextBlock x:Name="AboutVersionBadge" Text="v1.6.1 • MIT License" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock x:Name="AboutSubtitleText" Text="Built together by Abdalrahman Othman &amp; Antigravity — USB-first, 100% offline, open source under the MIT License."
+                                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Developers Grid -->
+                    <UniformGrid Columns="2" Margin="0,0,0,14">
+                        <!-- Developer 1: Abdalrahman Othman -->
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,8,0">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <Border Width="76" Height="76" CornerRadius="20" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" ClipToBounds="True" Margin="0,0,14,0">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="pack://application:,,,/Assets/abdalrahman.jpg" Stretch="UniformToFill" AlignmentY="Top"/>
+                                        </Border.Background>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="9,3" HorizontalAlignment="Left" Margin="0,0,0,5">
+                                            <TextBlock x:Name="Dev1RoleText" Text="Creator &amp; Lead Engineer" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="Abdalrahman Othman" FontSize="17" FontWeight="Bold"/>
+                                        <TextBlock Text="@AbdalrahmanOthman01" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="Consolas" FlowDirection="LeftToRight"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock x:Name="Dev1BioText" Text="Conceived NEXTPAD, authored the v1.0 SRS, directed every feature release (Second Monitor, Auto IddCx, Pro Annotate, Background Mode, Apple Glass UI), and stress-tested real stylus drawing for 2+ hours."
+                                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="GitHub Profile →" HorizontalAlignment="Left" Click="OpenAbdalrahmanGitHub_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Developer 2: Antigravity -->
+                        <Border Style="{StaticResource CardStyle}" Margin="8,0,0,0">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                    <Border Width="76" Height="76" CornerRadius="20" BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="2" Margin="0,0,14,0">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                <GradientStop Color="#0F172A" Offset="0"/>
+                                                <GradientStop Color="#1E1B4B" Offset="1"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                        <Viewbox Width="54" Height="54">
+                                            <Canvas Width="128" Height="128">
+                                                <Path Data="M64,26 L98,96 C99.5,99 97.3,102 94,102 L80.5,102 C78.5,102 76.7,100.8 75.8,99 L64,73.5 L52.2,99 C51.3,100.8 49.5,102 47.5,102 L34,102 C30.7,102 28.5,99 30,96 L64,26 Z">
+                                                    <Path.Fill>
+                                                        <LinearGradientBrush StartPoint="0,1" EndPoint="1,0">
+                                                            <GradientStop Color="#3B82F6" Offset="0"/>
+                                                            <GradientStop Color="#6366F1" Offset="0.5"/>
+                                                            <GradientStop Color="#10B981" Offset="1"/>
+                                                        </LinearGradientBrush>
+                                                    </Path.Fill>
+                                                </Path>
+                                                <Path Data="M36,79 C50,67 78,67 92,79" Stroke="#93C5FD" StrokeThickness="6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                <Ellipse Canvas.Left="59" Canvas.Top="15" Width="10" Height="10" Fill="#93C5FD"/>
+                                            </Canvas>
+                                        </Viewbox>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <Border Background="#2810B981" CornerRadius="999" Padding="9,3" HorizontalAlignment="Left" Margin="0,0,0,5">
+                                            <TextBlock x:Name="Dev2RoleText" Text="AI Co-Architect &amp; Software Engineer" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                                        </Border>
+                                        <TextBlock Text="Antigravity" FontSize="17" FontWeight="Bold"/>
+                                        <TextBlock Text="Google DeepMind Agentic AI" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FlowDirection="LeftToRight"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock x:Name="Dev2BioText" Text="Partnered with Abdalrahman across every layer — NPAD v1 binary protocol, .NET 10 WPF Host, Kotlin/Compose Android Client, IddCx integration, Apple Glass UI, automated tests, CI/CD, and website."
+                                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" LineHeight="20" Margin="0,0,0,14"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Explore Codebase →" HorizontalAlignment="Left" Click="OpenGitHubBtn_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

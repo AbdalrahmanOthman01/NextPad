@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.6.1",
+            version = "1.6.1",
+            title = "NEXTPAD v1.6.1 — In-App About & Developers Section",
+            releaseNotes = "• Dedicated About & Developers showcase inside both Windows & Android apps\n• Features Abdalrahman Othman (embedded portrait) & Antigravity (vector logo), localized in EN/AR RTL with quick Website & GitHub links",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.6.1",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.6.1/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.6.0",
             version = "1.6.0",
             title = "NEXTPAD v1.6.0 — Apple Glass UI & Customize Your UI Studio",
