@@ -118,6 +118,8 @@ import com.nextpad.client.protocol.StylusTool
 import com.nextpad.client.protocol.ProtocolConstants
 import com.nextpad.client.transport.ConnectionState
 import com.nextpad.client.transport.NextPadClient
+import com.nextpad.client.transport.NextPadConnectionService
+import com.nextpad.client.transport.NextPadSessionHolder
 import com.nextpad.client.ui.theme.NextPadTheme
 import com.nextpad.client.update.AppUpdater
 import com.nextpad.client.update.ReleaseHistoryItem
@@ -203,14 +205,21 @@ fun NextPadApp(
     }
 
     val client = remember {
-        NextPadClient(context) { token ->
+        NextPadSessionHolder.getOrCreate(context) { token ->
             settings = settings.copy(savedToken = token)
             repo.saveSettings(settings)
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { client.disconnect() }
+    DisposableEffect(settings.runInBackground) {
+        onDispose {
+            // Keep connection alive in Foreground Service when background mode is enabled;
+            // only disconnect on Activity close if the user explicitly turned background mode off.
+            if (!settings.runInBackground) {
+                client.disconnect()
+                NextPadConnectionService.stop(context)
+            }
+        }
     }
 
     val connState by client.state.collectAsState()
@@ -287,12 +296,20 @@ fun NextPadApp(
                         discoveredHosts = discoveredHosts,
                         tr = ::tr,
                         onSettingsChange = ::updateSettings,
-                        onConnectUsb = { client.connectUsb(settings) },
-                        onConnectWifi = { ip ->
-                            updateSettings(settings.copy(lastHostIp = ip))
-                            client.connectWifi(ip, settings.copy(lastHostIp = ip))
+                        onConnectUsb = {
+                            if (settings.runInBackground) NextPadConnectionService.start(context)
+                            client.connectUsb(settings)
                         },
-                        onDisconnect = { client.disconnect() },
+                        onConnectWifi = { ip ->
+                            val updated = settings.copy(lastHostIp = ip)
+                            updateSettings(updated)
+                            if (updated.runInBackground) NextPadConnectionService.start(context)
+                            client.connectWifi(ip, updated)
+                        },
+                        onDisconnect = {
+                            client.disconnect()
+                            NextPadConnectionService.stop(context)
+                        },
                         onScanLan = { client.discoverLanHosts() }
                     )
 
@@ -345,6 +362,9 @@ fun NextPadApp(
                         downloadProgress = downloadProgress,
                         onSettingsChange = {
                             updateSettings(it)
+                            if (!it.runInBackground) {
+                                NextPadConnectionService.stop(context)
+                            }
                             if (connState == ConnectionState.CONNECTED) {
                                 client.sendDisplayConfig(it)
                             }
@@ -1745,6 +1765,20 @@ private fun SettingsScreen(
                                 label = { Text("${fps}Hz") }
                             )
                         }
+                    }
+
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(tr("run_in_background"), fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = settings.runInBackground,
+                            onCheckedChange = { enabled ->
+                                onSettingsChange(settings.copy(runInBackground = enabled))
+                            }
+                        )
                     }
 
                     Row(

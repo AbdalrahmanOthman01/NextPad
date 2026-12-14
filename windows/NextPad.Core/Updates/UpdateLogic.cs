@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.4.0",
+            Version: "1.4.0",
+            Title: "NEXTPAD v1.4.0 — Persistent Background Operation (System Tray + Android Foreground Service)",
+            ReleaseNotes: "- Windows Host minimizes cleanly to the System Tray when closed (keeps USB/Wi-Fi host active), adds single-instance wake-up, tray context menu (Open / Start-Stop / Overlay / Exit), and optional Start with Windows (--minimized)\n- Android Client runs a persistent Foreground Service with live status notification & Disconnect action so switching apps or closing the window never drops your session",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 15, 10, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.4.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.4.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.4.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.3.0",
             Version: "1.3.0",
             Title: "NEXTPAD v1.3.0 — Full Display Mode & Pro Annotate Studio",

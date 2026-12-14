@@ -1,10 +1,12 @@
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Forms;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using NextPad.Core.Localization;
@@ -37,11 +39,19 @@ public partial class MainWindow : Window
     private WindowState _prevWindowState = WindowState.Normal;
     private TelemetryReportMessage? _lastClientTelemetry;
     private ReleaseHistoryEntry? _pendingUpdateRelease;
+    private NotifyIcon? _trayIcon;
+    private ToolStripMenuItem? _trayStatusItem;
+    private ToolStripMenuItem? _trayToggleHostItem;
+    private bool _allowExplicitExit;
+    private bool _trayHintShown;
+    private bool _servicesInitialized;
+    private readonly bool _startMinimized;
 
     private sealed record UpdateHistoryViewItem(string Header, string Notes);
 
-    public MainWindow()
+    public MainWindow(bool startMinimized = false)
     {
+        _startMinimized = startMinimized;
         InitializeComponent();
 
         var appDataDir = Path.Combine(
@@ -73,6 +83,7 @@ public partial class MainWindow : Window
         InitializeControlsFromSettings();
         ApplyLocalization();
         App.ApplyTheme(_settings.Theme);
+        InitializeTrayIcon();
 
         _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _uiTimer.Tick += (_, _) => UpdateTelemetryUi();
@@ -82,39 +93,154 @@ public partial class MainWindow : Window
         _usbTimer.Tick += async (_, _) => await ScanUsbDevicesAsync();
         _usbTimer.Start();
 
-        Loaded += async (_, _) =>
+        // Start host background services immediately so --minimized works without showing the window
+        InitializeHostServices();
+
+        Loaded += (_, _) =>
         {
-            _transportServer.Start();
-            PairingPinValue.Text = _transportServer.CurrentPin;
-            UpdateHostEndpoints();
-            RefreshMonitors();
-            RefreshDriverStatus();
-            RefreshTrustedDevicesList();
-            RefreshControlDeckList();
-            RenderUpdateHistory(_updateService.LoadCachedHistory());
-            await ScanUsbDevicesAsync();
-            if (!_settings.OnboardingCompleted)
+            if (!_settings.OnboardingCompleted && !_startMinimized)
                 OnboardingOverlay.Visibility = Visibility.Visible;
-            if (_settings.AutoCheckUpdates)
-                _ = CheckForUpdatesAsync(silentIfUpToDate: true);
-            if (_settings.AutoInstallIddCxOnStartup)
-                _ = EnsureIddCxDriverOnStartupAsync();
         };
 
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
-            _uiTimer.Stop();
-            _usbTimer.Stop();
-            _overlayWindow?.Close();
-            _transportServer.Dispose();
-            _inputService.Dispose();
-            _updateService.Dispose();
-            _iddCxInstaller.Dispose();
-            SaveSettings();
+            if (!_allowExplicitExit && _settings.RunInBackgroundOnClose)
+            {
+                e.Cancel = true;
+                MinimizeToTray();
+                return;
+            }
+
+            ShutdownAndCleanup();
         };
 
         _isInitializing = false;
     }
+
+    private void InitializeHostServices()
+    {
+        if (_servicesInitialized) return;
+        _servicesInitialized = true;
+
+        _transportServer.Start();
+        PairingPinValue.Text = _transportServer.CurrentPin;
+        UpdateHostEndpoints();
+        RefreshMonitors();
+        RefreshDriverStatus();
+        RefreshTrustedDevicesList();
+        RefreshControlDeckList();
+        RenderUpdateHistory(_updateService.LoadCachedHistory());
+        _ = ScanUsbDevicesAsync();
+
+        if (_settings.AutoCheckUpdates)
+            _ = CheckForUpdatesAsync(silentIfUpToDate: true);
+        if (_settings.AutoInstallIddCxOnStartup)
+            _ = EnsureIddCxDriverOnStartupAsync();
+    }
+
+    private void InitializeTrayIcon()
+    {
+        var menu = new ContextMenuStrip();
+        var openItem = new ToolStripMenuItem("Open NEXTPAD", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
+        openItem.Font = new Font(openItem.Font, System.Drawing.FontStyle.Bold);
+
+        _trayStatusItem = new ToolStripMenuItem("Status: Waiting for Device") { Enabled = false };
+        _trayToggleHostItem = new ToolStripMenuItem("Stop Host", null, (_, _) => Dispatcher.Invoke(() => HostToggleButton_Click(this, new RoutedEventArgs())));
+        var overlayItem = new ToolStripMenuItem("Toggle Annotation Overlay", null, (_, _) => Dispatcher.Invoke(() => ToggleOverlayBtn_Click(this, new RoutedEventArgs())));
+        var exitItem = new ToolStripMenuItem("Exit NEXTPAD", null, (_, _) => Dispatcher.Invoke(ExitApplicationExplicitly));
+
+        menu.Items.Add(openItem);
+        menu.Items.Add(_trayStatusItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(_trayToggleHostItem);
+        menu.Items.Add(overlayItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(exitItem);
+
+        _trayIcon = new NotifyIcon
+        {
+            Icon = CreateNextPadTrayIcon(),
+            Text = "NEXTPAD — Running in Background",
+            Visible = true,
+            ContextMenuStrip = menu
+        };
+        _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(RestoreFromTray);
+        _trayIcon.MouseClick += (_, args) =>
+        {
+            if (args.Button == MouseButtons.Left)
+                Dispatcher.Invoke(RestoreFromTray);
+        };
+    }
+
+    private static System.Drawing.Icon CreateNextPadTrayIcon()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using var bgBrush = new SolidBrush(Color.FromArgb(255, 37, 99, 235));
+            g.FillEllipse(bgBrush, 1, 1, 30, 30);
+            using var pen = new Pen(Color.White, 2.5f);
+            g.DrawRectangle(pen, 7, 9, 18, 13);
+            using var inkPen = new Pen(Color.FromArgb(255, 16, 185, 129), 2.5f);
+            g.DrawLine(inkPen, 11, 19, 21, 12);
+        }
+        return System.Drawing.Icon.FromHandle(bmp.GetHicon());
+    }
+
+    public void RestoreFromTray()
+    {
+        ShowInTaskbar = true;
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        Topmost = true;
+        Topmost = false;
+        Focus();
+    }
+
+    private void MinimizeToTray()
+    {
+        Hide();
+        ShowInTaskbar = false;
+        AppendLog("[Background] NEXTPAD minimized to System Tray (host remains active).");
+        if (!_trayHintShown && _trayIcon is not null)
+        {
+            _trayHintShown = true;
+            _trayIcon.BalloonTipTitle = "NEXTPAD is running in the background";
+            _trayIcon.BalloonTipText = "Your USB/Wi-Fi host stays active. Click the tray icon to reopen, or right-click → Exit NEXTPAD to quit.";
+            _trayIcon.ShowBalloonTip(3500);
+        }
+    }
+
+    private void ExitApplicationExplicitly()
+    {
+        _allowExplicitExit = true;
+        ShutdownAndCleanup();
+        System.Windows.Application.Current.Shutdown();
+    }
+
+    private void ShutdownAndCleanup()
+    {
+        _uiTimer.Stop();
+        _usbTimer.Stop();
+        if (_trayIcon is not null)
+        {
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            _trayIcon = null;
+        }
+        try { _overlayWindow?.Close(); } catch { }
+        _transportServer.Dispose();
+        _inputService.Dispose();
+        _updateService.Dispose();
+        _iddCxInstaller.Dispose();
+        SaveSettings();
+    }
+
+    private void ExitAppBtn_Click(object sender, RoutedEventArgs e) => ExitApplicationExplicitly();
 
     private void InitializeControlsFromSettings()
     {
@@ -135,6 +261,8 @@ public partial class MainWindow : Window
         ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
         AutoCheckUpdatesCheck.IsChecked = _settings.AutoCheckUpdates;
         AutoInstallIddCxCheck.IsChecked = _settings.AutoInstallIddCxOnStartup;
+        RunInBackgroundCheck.IsChecked = _settings.RunInBackgroundOnClose;
+        StartWithWindowsCheck.IsChecked = _settings.StartWithWindows;
         UpdateStatusText.Text = $"Installed: v{ProtocolConstants.AppVersion}";
         PressureGammaSlider.Value = _settings.PressureCurve.Gamma;
         SmoothingSlider.Value = _settings.InputSmoothing;
@@ -206,6 +334,9 @@ public partial class MainWindow : Window
         ClipboardSyncCheck.Content = T("ClipboardSync");
         AutoCheckUpdatesCheck.Content = T("AutoCheckUpdates");
         AutoInstallIddCxCheck.Content = T("AutoInstallIddCx");
+        RunInBackgroundCheck.Content = T("RunInBackground");
+        StartWithWindowsCheck.Content = T("StartWithWindows");
+        ExitAppBtn.Content = T("ExitApp");
         InstallIddCxBtn.Content = T("InstallIddCx");
         UninstallIddCxBtn.Content = T("UninstallIddCx");
         UpdatesTitleLabel.Text = T("UpdatesTitle");
@@ -431,6 +562,8 @@ public partial class MainWindow : Window
                 ConnectionStatusBadge.Text = LocalizationCatalog.Get(lang, "StatusWaiting");
                 StatusDot.Fill = (System.Windows.Media.Brush)FindResource("WarningBrush");
                 ActiveClientSummaryText.Text = "None connected";
+                if (_trayStatusItem is not null) _trayStatusItem.Text = "Status: Waiting for Device";
+                if (_trayIcon is not null) _trayIcon.Text = "NEXTPAD — Waiting for Device";
             }
             else
             {
@@ -438,6 +571,10 @@ public partial class MainWindow : Window
                 StatusDot.Fill = (System.Windows.Media.Brush)FindResource("SuccessBrush");
                 var stylusInfo = info.Capabilities.SupportsStylus ? "Stylus Ready" : "Touch Only";
                 ActiveClientSummaryText.Text = $"{info.DeviceName} via {info.Transport} ({stylusInfo})";
+                if (_trayStatusItem is not null) _trayStatusItem.Text = $"Connected: {info.DeviceName}";
+                if (_trayIcon is not null) _trayIcon.Text = $"NEXTPAD — Connected ({info.DeviceName})".Length > 63
+                    ? $"NEXTPAD — Connected"
+                    : $"NEXTPAD — Connected ({info.DeviceName})";
                 PairingPinValue.Text = _transportServer.CurrentPin;
                 RefreshTrustedDevicesList();
             }
@@ -581,6 +718,8 @@ public partial class MainWindow : Window
         HostToggleButton.Content = _transportServer.IsRunning
             ? LocalizationCatalog.Get(_settings.LanguageCode, "StopHost")
             : LocalizationCatalog.Get(_settings.LanguageCode, "StartHost");
+        if (_trayToggleHostItem is not null)
+            _trayToggleHostItem.Text = _transportServer.IsRunning ? "Stop Host" : "Start Host";
     }
 
     private void RegeneratePinBtn_Click(object sender, RoutedEventArgs e)
@@ -832,6 +971,13 @@ public partial class MainWindow : Window
         _settings.EnableClipboardSync = ClipboardSyncCheck.IsChecked == true;
         _settings.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;
         _settings.AutoInstallIddCxOnStartup = AutoInstallIddCxCheck.IsChecked == true;
+        _settings.RunInBackgroundOnClose = RunInBackgroundCheck.IsChecked == true;
+        var startWithWin = StartWithWindowsCheck.IsChecked == true;
+        if (_settings.StartWithWindows != startWithWin)
+        {
+            _settings.StartWithWindows = startWithWin;
+            App.SetStartWithWindows(startWithWin);
+        }
         SaveSettings();
     }
 
@@ -921,7 +1067,7 @@ public partial class MainWindow : Window
             var stagedExe = await _updateService.DownloadAndStageUpdateAsync(release, progress);
             UpdateStatusText.Text = "Applying update and restarting NEXTPAD...";
             _updateService.LaunchSelfUpdaterAndPrepareExit(stagedExe);
-            System.Windows.Application.Current.Shutdown();
+            ExitApplicationExplicitly();
         }
         catch (Exception ex)
         {

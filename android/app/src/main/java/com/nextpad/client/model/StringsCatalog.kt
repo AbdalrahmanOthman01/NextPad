@@ -62,7 +62,8 @@ object StringsCatalog {
             "undo" to "Undo",
             "redo" to "Redo",
             "save_png" to "Save PNG",
-            "tools" to "Tools"
+            "tools" to "Tools",
+            "run_in_background" to "Keep connection alive in background"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -114,7 +115,8 @@ object StringsCatalog {
             "undo" to "تراجع",
             "redo" to "إعادة",
             "save_png" to "حفظ PNG",
-            "tools" to "الأدوات"
+            "tools" to "الأدوات",
+            "run_in_background" to "الاستمرار في العمل بالخلفية عند تصغير التطبيق"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",

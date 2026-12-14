@@ -18,7 +18,7 @@ object ProtocolConstants {
     const val DEFAULT_TCP_PORT = 47620
     const val DEFAULT_UDP_DISCOVERY_PORT = 47621
     const val DISCOVERY_MAGIC = "NEXTPAD_DISCOVER_V1"
-    const val APP_VERSION = "1.3.1"
+    const val APP_VERSION = "1.4.0"
 }
 
 enum class MessageType(val id: Byte) {

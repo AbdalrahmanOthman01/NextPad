@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.4.0",
+            version = "1.4.0",
+            title = "NEXTPAD v1.4.0 — Persistent Background Mode",
+            releaseNotes = "• Windows System Tray background mode + single-instance wake-up + Start with Windows\n• Android Foreground Service keeps USB/Wi-Fi session alive in background with live notification & Disconnect control",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.4.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.4.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.3.0",
             version = "1.3.0",
             title = "NEXTPAD v1.3.0 — Full Display Mode & Pro Annotate Studio",

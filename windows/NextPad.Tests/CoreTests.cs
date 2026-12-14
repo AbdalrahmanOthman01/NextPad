@@ -249,4 +249,15 @@ public sealed class CoreTests
         Assert.True(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nextpadidd.inf"));
         Assert.False(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nv_dispi.inf"));
     }
+
+    [Fact]
+    public void BackgroundModeSettings_DefaultsAndLocalizationWork()
+    {
+        var defaults = new AppSettings();
+        Assert.True(defaults.RunInBackgroundOnClose);
+        Assert.False(defaults.StartWithWindows);
+        Assert.NotEqual("RunInBackground", LocalizationCatalog.Get("en", "RunInBackground"));
+        Assert.NotEqual("RunInBackground", LocalizationCatalog.Get("ar", "RunInBackground"));
+        Assert.NotEqual("ExitApp", LocalizationCatalog.Get("ar", "ExitApp"));
+    }
 }

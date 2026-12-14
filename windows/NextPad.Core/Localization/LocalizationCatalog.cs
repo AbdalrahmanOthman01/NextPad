@@ -83,6 +83,9 @@ public static class LocalizationCatalog
             ["AcceptUpdate"] = "Accept & Install Update",
             ["AutoCheckUpdates"] = "Check GitHub for updates on startup (when online)",
             ["AutoInstallIddCx"] = "Automatically check & install IddCx Virtual Display Driver on startup",
+            ["RunInBackground"] = "Keep running in System Tray when window is closed",
+            ["StartWithWindows"] = "Start minimized in background with Windows",
+            ["ExitApp"] = "Exit NEXTPAD",
             ["InstallIddCx"] = "Install IddCx Driver",
             ["UninstallIddCx"] = "Uninstall IddCx Driver",
             ["UpdateHistory"] = "Update History"
@@ -155,6 +158,9 @@ public static class LocalizationCatalog
             ["AcceptUpdate"] = "قبول وتثبيت التحديث",
             ["AutoCheckUpdates"] = "التحقق من تحديثات GitHub عند التشغيل (عند توفر الإنترنت)",
             ["AutoInstallIddCx"] = "فحص وتثبيت تعريف الشاشة الافتراضية (IddCx) تلقائياً عند التشغيل",
+            ["RunInBackground"] = "الاستمرار في العمل بالخلفية (شريط المهام) عند إغلاق النافذة",
+            ["StartWithWindows"] = "التشغيل تلقائياً في الخلفية مع بدء ويندوز",
+            ["ExitApp"] = "إنهاء NEXTPAD بالكامل",
             ["InstallIddCx"] = "تثبيت تعريف IddCx",
             ["UninstallIddCx"] = "إزالة تعريف IddCx",
             ["UpdateHistory"] = "سجل التحديثات"
