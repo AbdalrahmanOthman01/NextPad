@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.5.0",
+            version = "1.5.0",
+            title = "NEXTPAD v1.5.0 — True Second Monitor + All Features",
+            releaseNotes = "• 1-tap Second Monitor (Extended Desktop) toggle + live monitor switcher + Send Window to 2nd Screen\n• Touch, Stylus/Ink, Pro Annotate Overlay, Floating Control Deck & Keyboard all work directly on the Second Monitor",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.5.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.5.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.4.0",
             version = "1.4.0",
             title = "NEXTPAD v1.4.0 — Persistent Background Mode",

@@ -260,4 +260,23 @@ public sealed class CoreTests
         Assert.NotEqual("RunInBackground", LocalizationCatalog.Get("ar", "RunInBackground"));
         Assert.NotEqual("ExitApp", LocalizationCatalog.Get("ar", "ExitApp"));
     }
+
+    [Fact]
+    public void SecondMonitor_NegativeAndOffsetVirtualDesktopMapping_IsAccurate()
+    {
+        // Secondary monitor placed to the LEFT of primary (negative X coordinates)
+        var leftSecond = new MonitorBounds(-1920, 0, 1920, 1080);
+        var (cx, cy) = CoordinateMapper.MapNormalizedToMonitor(0.5f, 0.5f, leftSecond);
+        Assert.InRange(cx, -961, -959);
+        Assert.InRange(cy, 539, 541);
+
+        // Secondary monitor placed BELOW primary
+        var belowSecond = new MonitorBounds(0, 1080, 2560, 1440);
+        var (bx, by) = CoordinateMapper.MapNormalizedToMonitor(1.0f, 1.0f, belowSecond);
+        Assert.Equal(2559, bx);
+        Assert.Equal(1080 + 1439, by);
+
+        Assert.Equal("Enable Second Monitor (Extend)", LocalizationCatalog.Get("en", "EnableSecondMonitor"));
+        Assert.NotEqual("EnableSecondMonitor", LocalizationCatalog.Get("ar", "EnableSecondMonitor"));
+    }
 }

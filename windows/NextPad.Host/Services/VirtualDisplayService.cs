@@ -49,6 +49,79 @@ public sealed class VirtualDisplayService
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool EnumDisplaySettings(string? lpszDeviceName, int iModeNum, ref DEVMODE lpDevMode);
 
+    private const uint SDC_TOPOLOGY_CLONE = 0x00000002;
+    private const uint SDC_TOPOLOGY_EXTEND = 0x00000004;
+    private const uint SDC_APPLY = 0x00000080;
+
+    [DllImport("user32.dll")]
+    private static extern int SetDisplayConfig(
+        uint numPathArrayElements,
+        IntPtr pathArray,
+        uint numModeInfoArrayElements,
+        IntPtr modeInfoArray,
+        uint flags);
+
+    public bool ApplyExtendedDesktopTopology()
+    {
+        try
+        {
+            var res = SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, SDC_TOPOLOGY_EXTEND | SDC_APPLY);
+            if (res == 0) return true;
+        }
+        catch { }
+
+        try
+        {
+            using var proc = Process.Start(new ProcessStartInfo
+            {
+                FileName = "DisplaySwitch.exe",
+                Arguments = "/extend",
+                UseShellExecute = false,
+                CreateNoWindow = true
+            });
+            proc?.WaitForExit(3000);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool ApplyCloneMirrorTopology()
+    {
+        try
+        {
+            var res = SetDisplayConfig(0, IntPtr.Zero, 0, IntPtr.Zero, SDC_TOPOLOGY_CLONE | SDC_APPLY);
+            if (res == 0) return true;
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>
+    /// Selects the best secondary/virtual display index when enabling Second Monitor mode.
+    /// Prefers an IddCx virtual display first, then any non-primary display, or returns -1 if only 1 monitor exists.
+    /// </summary>
+    public int FindBestSecondaryMonitorIndex()
+    {
+        var monitors = EnumerateMonitors();
+        if (monitors.Count <= 1) return -1;
+
+        var virtualMon = monitors.FirstOrDefault(m => m.IsVirtual);
+        if (virtualMon is not null) return virtualMon.Index;
+
+        var nonPrimary = monitors.FirstOrDefault(m => !m.IsPrimary);
+        return nonPrimary?.Index ?? 1;
+    }
+
+    public MonitorInfoDto? GetMonitor(int index)
+    {
+        var monitors = EnumerateMonitors();
+        if (monitors.Count == 0) return null;
+        return index >= 0 && index < monitors.Count ? monitors[index] : monitors[0];
+    }
+
     public List<MonitorInfoDto> EnumerateMonitors()
     {
         var list = new List<MonitorInfoDto>();

@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.5.0",
+            Version: "1.5.0",
+            Title: "NEXTPAD v1.5.0 — True Second Monitor Mode with All Features Active",
+            ReleaseNotes: "- 1-click Second Monitor (Extended Desktop) toggle on both Android & Windows (automatically extends Windows desktop via SetDisplayConfig / DisplaySwitch, selects Display #2, and syncs the monitor list live)\n- All features work directly on the Second Monitor: Touch, Stylus & Windows Ink, Transparent Desktop Annotation Overlay repositioned onto Monitor #2 bounds, Send Active Window to 2nd Screen (Win+Shift+Right), Floating Mini Control Deck & Unicode Keyboard in Full Display",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 15, 30, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.5.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.5.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.5.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.4.0",
             Version: "1.4.0",
             Title: "NEXTPAD v1.4.0 — Persistent Background Operation (System Tray + Android Foreground Service)",

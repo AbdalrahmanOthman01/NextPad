@@ -38,6 +38,16 @@ import java.nio.ByteOrder
 
 enum class ConnectionState { DISCONNECTED, CONNECTING, PAIRING_REQUIRED, CONNECTED }
 
+data class RemoteMonitor(
+    val index: Int,
+    val name: String,
+    val width: Int,
+    val height: Int,
+    val refreshRateHz: Int,
+    val isPrimary: Boolean,
+    val isVirtual: Boolean
+)
+
 data class ClientTelemetry(
     val fps: Float = 0f,
     val decodeMs: Float = 0f,
@@ -78,6 +88,15 @@ class NextPadClient(
 
     private val _discoveredHosts = MutableStateFlow<List<DiscoveredHost>>(emptyList())
     val discoveredHosts: StateFlow<List<DiscoveredHost>> = _discoveredHosts
+
+    private val _monitors = MutableStateFlow<List<RemoteMonitor>>(emptyList())
+    val monitors: StateFlow<List<RemoteMonitor>> = _monitors
+
+    private val _activeMonitorIndex = MutableStateFlow(0)
+    val activeMonitorIndex: StateFlow<Int> = _activeMonitorIndex
+
+    private val _displayMode = MutableStateFlow("mirror")
+    val displayMode: StateFlow<String> = _displayMode
 
     fun connectUsb(settings: ClientSettings) {
         currentTransportLabel = "usb"
@@ -191,6 +210,7 @@ class NextPadClient(
                     val hostName = obj.optString("hostName", currentHost)
                     val vddStatus = obj.optString("virtualDisplayStatus", "")
                     val requiresPairing = obj.optBoolean("requiresPairing", true)
+                    parseMonitorsArray(obj.optJSONArray("monitors"))
                     _telemetry.value = _telemetry.value.copy(
                         hostName = hostName,
                         virtualDisplayStatus = vddStatus,
@@ -268,6 +288,25 @@ class NextPadClient(
                     }
                 }
 
+                MessageType.CONTROL_COMMAND -> {
+                    val obj = JSONObject(frame.payloadAsUtf8())
+                    if (obj.optString("command").equals("monitors_sync", ignoreCase = true)) {
+                        val payload = obj.optJSONObject("payload")
+                        if (payload != null) {
+                            _displayMode.value = payload.optString("mode", _displayMode.value)
+                            _activeMonitorIndex.value = payload.optString("activeIndex", "0").toIntOrNull() ?: 0
+                            val vddText = payload.optString("vddStatus", "")
+                            if (vddText.isNotBlank()) {
+                                _telemetry.value = _telemetry.value.copy(virtualDisplayStatus = vddText)
+                            }
+                            val monJson = payload.optString("monitorsJson", "")
+                            if (monJson.isNotBlank()) {
+                                runCatching { parseMonitorsArray(org.json.JSONArray(monJson)) }
+                            }
+                        }
+                    }
+                }
+
                 else -> Unit
             }
         }
@@ -310,7 +349,9 @@ class NextPadClient(
         return pct to (tempTenths / 10f)
     }
 
-    fun sendDisplayConfig(settings: ClientSettings, monitorIndex: Int = 0, mode: String = "mirror") {
+    fun sendDisplayConfig(settings: ClientSettings, monitorIndex: Int = _activeMonitorIndex.value, mode: String = _displayMode.value) {
+        _activeMonitorIndex.value = monitorIndex
+        _displayMode.value = mode
         val json = JSONObject().apply {
             put("mode", mode)
             put("monitorIndex", monitorIndex)
@@ -322,6 +363,50 @@ class NextPadClient(
             put("orientationDegrees", 0)
         }.toString()
         scope.launch { sendFrame(ProtocolFrame.fromJson(MessageType.DISPLAY_CONFIG, json, 1)) }
+    }
+
+    fun enableSecondMonitor(settings: ClientSettings) {
+        _displayMode.value = "extended"
+        sendControlCommand("enable_second_monitor")
+        val targetIdx = _monitors.value.firstOrNull { it.isVirtual }?.index
+            ?: _monitors.value.firstOrNull { !it.isPrimary }?.index
+            ?: 1
+        sendDisplayConfig(settings, monitorIndex = targetIdx, mode = "extended")
+    }
+
+    fun enableMirrorMode(settings: ClientSettings) {
+        _displayMode.value = "mirror"
+        _activeMonitorIndex.value = 0
+        sendControlCommand("enable_mirror_mode")
+        sendDisplayConfig(settings, monitorIndex = 0, mode = "mirror")
+    }
+
+    fun moveActiveWindowToSecondMonitor() {
+        sendControlCommand("move_window_second_monitor")
+    }
+
+    fun centerCursorOnActiveMonitor() {
+        sendControlCommand("center_cursor_active_monitor")
+    }
+
+    private fun parseMonitorsArray(arr: org.json.JSONArray?) {
+        if (arr == null) return
+        val list = mutableListOf<RemoteMonitor>()
+        for (i in 0 until arr.length()) {
+            val m = arr.optJSONObject(i) ?: continue
+            list.add(
+                RemoteMonitor(
+                    index = m.optInt("index", i),
+                    name = m.optString("name", "Display ${i + 1}"),
+                    width = m.optInt("width", 1920),
+                    height = m.optInt("height", 1080),
+                    refreshRateHz = m.optInt("refreshRateHz", 60),
+                    isPrimary = m.optBoolean("isPrimary", i == 0),
+                    isVirtual = m.optBoolean("isVirtual", false)
+                )
+            )
+        }
+        if (list.isNotEmpty()) _monitors.value = list
     }
 
     fun sendPointer(packet: PointerEventPacket) {

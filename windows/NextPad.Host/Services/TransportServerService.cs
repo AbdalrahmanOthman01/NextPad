@@ -42,6 +42,9 @@ public sealed class TransportServerService : IDisposable
     public event Action<ActiveClientInfo?>? ClientConnectionChanged;
     public event Action<ControlCommandMessage>? ControlCommandReceived;
     public event Action<TelemetryReportMessage>? ClientTelemetryReceived;
+    public event Action<string, int>? DisplayModeChanged;
+
+    private NetworkStream? _activeStream;
 
     public string CurrentPin => _currentPin;
     public bool IsRunning => _cts is not null && !_cts.IsCancellationRequested;
@@ -235,6 +238,7 @@ public sealed class TransportServerService : IDisposable
                         if (response.Accepted)
                         {
                             authenticated = true;
+                            _activeStream = stream;
                             var transport = isLoopback ? "USB (ADB Tunnel)" : "Local Wi-Fi";
                             var caps = hello?.Capabilities ?? new DeviceCapabilitiesDto(60, false, false, false, false, 1920, 1080, transport);
                             _activeClient = new ActiveClientInfo(req.DeviceId, req.DeviceName, remote, transport, caps);
@@ -265,13 +269,26 @@ public sealed class TransportServerService : IDisposable
                         var cfg = frame.ReadJson<DisplayConfigMessage>();
                         if (cfg is not null)
                         {
-                            _settings.SelectedMonitorIndex = cfg.MonitorIndex;
+                            if (cfg.Mode.Equals("extended", StringComparison.OrdinalIgnoreCase))
+                            {
+                                _displayService.ApplyExtendedDesktopTopology();
+                                await Task.Delay(350, sessionCts.Token).ConfigureAwait(false);
+                                var secIdx = _displayService.FindBestSecondaryMonitorIndex();
+                                _settings.SelectedMonitorIndex = secIdx >= 0 ? secIdx : Math.Max(0, cfg.MonitorIndex);
+                            }
+                            else
+                            {
+                                _settings.SelectedMonitorIndex = Math.Max(0, cfg.MonitorIndex);
+                            }
                             _settings.TargetFps = Math.Clamp(cfg.TargetFps, 15, 144);
                             _settings.MaxStreamWidth = Math.Clamp(cfg.TargetWidth, 640, 3840);
                             _settings.JpegQuality = Math.Clamp(cfg.Quality, 30, 95);
                             _settings.DisplayMode = cfg.Mode;
                             _telemetry.SetTargetFps(_settings.TargetFps);
-                            _log($"[Display] Updated stream config: {cfg.Mode}, monitor #{cfg.MonitorIndex}, {cfg.TargetWidth}px @ {cfg.TargetFps} FPS (Q={cfg.Quality})");
+                            _saveSettings();
+                            DisplayModeChanged?.Invoke(_settings.DisplayMode, _settings.SelectedMonitorIndex);
+                            await SendMonitorsSyncAsync(stream, sessionCts.Token).ConfigureAwait(false);
+                            _log($"[Display] Updated stream config: {cfg.Mode}, monitor #{_settings.SelectedMonitorIndex}, {cfg.TargetWidth}px @ {cfg.TargetFps} FPS (Q={cfg.Quality})");
                         }
                         break;
                     }
@@ -354,6 +371,7 @@ public sealed class TransportServerService : IDisposable
             if (_activeClient?.RemoteEndpoint == remote)
             {
                 _activeClient = null;
+                _activeStream = null;
                 ClientConnectionChanged?.Invoke(null);
             }
             _log($"[Transport] Disconnected {remote}");
@@ -418,10 +436,43 @@ public sealed class TransportServerService : IDisposable
         return new PairResponseMessage(false, null, "Unsupported authentication mode.");
     }
 
+    public async Task NotifyMonitorsUpdatedAsync(CancellationToken ct = default)
+    {
+        var stream = _activeStream;
+        if (stream is null) return;
+        await SendMonitorsSyncAsync(stream, ct).ConfigureAwait(false);
+    }
+
+    private async Task SendMonitorsSyncAsync(Stream stream, CancellationToken ct)
+    {
+        try
+        {
+            var monitors = _displayService.EnumerateMonitors();
+            var vdd = _displayService.CheckVirtualDisplayDriver();
+            var payload = new Dictionary<string, string>
+            {
+                ["mode"] = _settings.DisplayMode,
+                ["activeIndex"] = _settings.SelectedMonitorIndex.ToString(),
+                ["vddInstalled"] = vdd.DriverInstalled.ToString().ToLowerInvariant(),
+                ["vddStatus"] = vdd.DriverSummary,
+                ["monitorsJson"] = JsonSerializer.Serialize(monitors, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })
+            };
+            var cmd = new ControlCommandMessage("monitors_sync", payload);
+            await SendFrameSafeAsync(stream, ProtocolFrame.FromJson(MessageType.ControlCommand, cmd, FrameFlags.Authenticated), ct).ConfigureAwait(false);
+        }
+        catch { }
+    }
+
     private void HandleControlCommand(ControlCommandMessage cmd)
     {
         switch (cmd.Command.ToLowerInvariant())
         {
+            case "move_window_second_monitor":
+                _inputService.ExecuteShortcutString("Win+Shift+Right");
+                break;
+            case "center_cursor_active_monitor":
+                _inputService.InjectPointer(new PointerEventPacket(PointerAction.AbsoluteMove, PointerButton.None, 0.5f, 0.5f, 0, 0, 0), _settings);
+                break;
             case "shortcut":
                 if (cmd.Payload is not null && cmd.Payload.TryGetValue("keys", out var keys))
                     _inputService.ExecuteShortcutString(keys);

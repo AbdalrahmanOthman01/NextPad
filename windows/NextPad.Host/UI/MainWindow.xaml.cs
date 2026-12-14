@@ -79,6 +79,7 @@ public partial class MainWindow : Window
         _transportServer.ClientConnectionChanged += OnClientConnectionChanged;
         _transportServer.ControlCommandReceived += OnControlCommandReceived;
         _transportServer.ClientTelemetryReceived += t => _lastClientTelemetry = t;
+        _transportServer.DisplayModeChanged += OnRemoteDisplayModeChanged;
 
         InitializeControlsFromSettings();
         ApplyLocalization();
@@ -319,6 +320,7 @@ public partial class MainWindow : Window
         CardUsbTitle.Text = T("UsbStatus");
         CardVddTitle.Text = T("VirtualDisplay");
         MonitorSelectLabel.Text = T("MonitorSelect");
+        EnableSecondMonitorBtn.Content = T("EnableSecondMonitor");
         RefreshMonitorsBtn.Content = T("RefreshMonitors");
         TargetFpsLabel.Text = T("TargetFps");
         QualityPresetLabel.Text = T("QualityPreset");
@@ -645,6 +647,17 @@ public partial class MainWindow : Window
                 case "annotation_clear":
                     _overlayWindow?.ClearAnnotations();
                     break;
+                case "enable_second_monitor":
+                    _ = EnableSecondMonitorAsync();
+                    break;
+                case "enable_mirror_mode":
+                    _settings.DisplayMode = "mirror";
+                    _settings.SelectedMonitorIndex = 0;
+                    SaveSettings();
+                    RefreshMonitors();
+                    SyncOverlayToActiveMonitor();
+                    _ = _transportServer.NotifyMonitorsUpdatedAsync();
+                    break;
                 case "clipboard_set":
                     if (_settings.EnableClipboardSync &&
                         cmd.Payload is not null &&
@@ -667,6 +680,80 @@ public partial class MainWindow : Window
         else if (!_overlayWindow.IsVisible)
         {
             _overlayWindow.Show();
+        }
+        SyncOverlayToActiveMonitor();
+    }
+
+    private void SyncOverlayToActiveMonitor()
+    {
+        if (_overlayWindow is null || !_overlayWindow.IsLoaded) return;
+        var mon = _displayService.GetMonitor(_settings.SelectedMonitorIndex);
+        if (mon is not null)
+        {
+            _overlayWindow.SetTargetMonitorBounds(mon.Left, mon.Top, mon.Width, mon.Height);
+        }
+    }
+
+    private void OnRemoteDisplayModeChanged(string mode, int monitorIndex)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            _isInitializing = true;
+            SelectComboByTag(DisplayModeCombo, mode);
+            RefreshMonitors();
+            if (monitorIndex >= 0 && monitorIndex < MonitorCombo.Items.Count)
+                MonitorCombo.SelectedIndex = monitorIndex;
+            _isInitializing = false;
+            SyncOverlayToActiveMonitor();
+        });
+    }
+
+    private async Task EnableSecondMonitorAsync()
+    {
+        var vddStatus = _displayService.CheckVirtualDisplayDriver();
+        var monitors = _displayService.EnumerateMonitors();
+
+        if (!vddStatus.DriverInstalled && monitors.Count <= 1)
+        {
+            AppendLog("[SecondMonitor] No secondary/virtual monitor detected — installing IddCx Virtual Display Driver...");
+            await RunIddCxInstallAsync();
+            await Task.Delay(800);
+        }
+
+        _displayService.ApplyExtendedDesktopTopology();
+        await Task.Delay(450);
+
+        var secIdx = _displayService.FindBestSecondaryMonitorIndex();
+        Dispatcher.Invoke(() =>
+        {
+            _isInitializing = true;
+            _settings.DisplayMode = "extended";
+            _settings.SelectedMonitorIndex = secIdx >= 0 ? secIdx : 0;
+            SelectComboByTag(DisplayModeCombo, "extended");
+            RefreshMonitors();
+            if (_settings.SelectedMonitorIndex < MonitorCombo.Items.Count)
+                MonitorCombo.SelectedIndex = _settings.SelectedMonitorIndex;
+            _isInitializing = false;
+            SaveSettings();
+            SyncOverlayToActiveMonitor();
+        });
+
+        await _transportServer.NotifyMonitorsUpdatedAsync();
+        AppendLog(secIdx >= 0
+            ? $"[SecondMonitor] Extended Desktop active — streaming Monitor #{secIdx + 1} (all touch, stylus, ink & annotate tools mapped to 2nd monitor)."
+            : "[SecondMonitor] Extended topology applied. If only 1 monitor appears, approve the IddCx install prompt or enable Display 2 in Windows Display Settings.");
+    }
+
+    private async void EnableSecondMonitorBtn_Click(object sender, RoutedEventArgs e)
+    {
+        EnableSecondMonitorBtn.IsEnabled = false;
+        try
+        {
+            await EnableSecondMonitorAsync();
+        }
+        finally
+        {
+            EnableSecondMonitorBtn.IsEnabled = true;
         }
     }
 
@@ -747,13 +834,19 @@ public partial class MainWindow : Window
         if (_isInitializing || MonitorCombo.SelectedIndex < 0) return;
         _settings.SelectedMonitorIndex = MonitorCombo.SelectedIndex;
         SaveSettings();
+        SyncOverlayToActiveMonitor();
+        _ = _transportServer.NotifyMonitorsUpdatedAsync();
     }
 
     private void DisplaySettingsChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_isInitializing) return;
         if (DisplayModeCombo.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string mode)
+        {
             _settings.DisplayMode = mode;
+            if (mode.Equals("extended", StringComparison.OrdinalIgnoreCase))
+                _ = EnableSecondMonitorAsync();
+        }
 
         if (FpsCombo.SelectedItem is ComboBoxItem fpsItem && int.TryParse(fpsItem.Tag?.ToString(), out var fps))
         {

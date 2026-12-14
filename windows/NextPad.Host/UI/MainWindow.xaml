@@ -251,7 +251,8 @@
                             <DockPanel Margin="0,0,0,12">
                                 <TextBlock x:Name="MonitorSelectLabel" Text="Active Monitor" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="ToggleFullDisplayBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Full Display (F11)" Click="ToggleFullDisplayBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="EnableSecondMonitorBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Enable Second Monitor (Extend)" Click="EnableSecondMonitorBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="ToggleFullDisplayBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Full Display (F11)" Click="ToggleFullDisplayBtn_Click" Margin="0,0,8,0"/>
                                     <Button x:Name="RefreshMonitorsBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Refresh Monitors" Click="RefreshMonitorsBtn_Click"/>
                                 </StackPanel>
                             </DockPanel>
@@ -261,8 +262,8 @@
                                 <StackPanel Margin="0,0,10,0">
                                     <TextBlock Text="Display Mode" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6"/>
                                     <ComboBox x:Name="DisplayModeCombo" SelectionChanged="DisplaySettingsChanged">
-                                        <ComboBoxItem Content="Screen Mirroring" Tag="mirror"/>
-                                        <ComboBoxItem Content="Extended Display" Tag="extended"/>
+                                        <ComboBoxItem Content="Screen Mirroring (Primary)" Tag="mirror"/>
+                                        <ComboBoxItem Content="Second Monitor (Extended Desktop)" Tag="extended"/>
                                     </ComboBox>
                                 </StackPanel>
                                 <StackPanel Margin="5,0,5,0">

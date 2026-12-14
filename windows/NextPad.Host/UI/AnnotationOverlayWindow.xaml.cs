@@ -39,6 +39,22 @@ public partial class AnnotationOverlayWindow : Window
         SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW);
     }
 
+    public void SetTargetMonitorBounds(int leftPx, int topPx, int widthPx, int heightPx)
+    {
+        Dispatcher.Invoke(() =>
+        {
+            var source = PresentationSource.FromVisual(this);
+            var dpiX = source?.CompositionTarget?.TransformFromDevice.M11 ?? 1.0;
+            var dpiY = source?.CompositionTarget?.TransformFromDevice.M22 ?? 1.0;
+
+            WindowState = WindowState.Normal;
+            Left = leftPx * dpiX;
+            Top = topPx * dpiY;
+            Width = Math.Max(320, widthPx * dpiX);
+            Height = Math.Max(240, heightPx * dpiY);
+        });
+    }
+
     public void BeginStrokeGroup()
     {
         Dispatcher.Invoke(() =>

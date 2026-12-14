@@ -226,6 +226,9 @@ fun NextPadApp(
     val telemetry by client.telemetry.collectAsState()
     val latestFrame by client.latestFrame.collectAsState()
     val discoveredHosts by client.discoveredHosts.collectAsState()
+    val monitors by client.monitors.collectAsState()
+    val activeMonitorIndex by client.activeMonitorIndex.collectAsState()
+    val displayMode by client.displayMode.collectAsState()
 
     val lang = settings.languageCode
     val isRtl = StringsCatalog.isRtl(lang)
@@ -310,6 +313,10 @@ fun NextPadApp(
                             client.disconnect()
                             NextPadConnectionService.stop(context)
                         },
+                        onOpenSecondMonitor = {
+                            client.enableSecondMonitor(settings)
+                            selectedTab = NavTab.DISPLAY
+                        },
                         onScanLan = { client.discoverLanHosts() }
                     )
 
@@ -320,6 +327,10 @@ fun NextPadApp(
                         latestFrame = latestFrame,
                         telemetry = telemetry,
                         client = client,
+                        monitors = monitors,
+                        activeMonitorIndex = activeMonitorIndex,
+                        displayMode = displayMode,
+                        deckButtons = deckButtons,
                         isFullDisplay = isFullDisplay,
                         onToggleFullDisplay = { isFullDisplay = !isFullDisplay },
                         onGoToConnect = {
@@ -480,6 +491,7 @@ private fun ConnectScreen(
     onConnectUsb: () -> Unit,
     onConnectWifi: (String) -> Unit,
     onDisconnect: () -> Unit,
+    onOpenSecondMonitor: () -> Unit,
     onScanLan: suspend () -> List<com.nextpad.client.model.DiscoveredHost>
 ) {
     val scope = rememberCoroutineScope()
@@ -518,6 +530,9 @@ private fun ConnectScreen(
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Button(onClick = onOpenSecondMonitor, modifier = Modifier.fillMaxWidth()) {
+                        Text("🖥️ ${tr("open_second_monitor")}")
+                    }
                     OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) {
                         Text(tr("disconnect"))
                     }
@@ -604,6 +619,10 @@ private fun DisplayScreen(
     latestFrame: android.graphics.Bitmap?,
     telemetry: com.nextpad.client.transport.ClientTelemetry,
     client: NextPadClient,
+    monitors: List<com.nextpad.client.transport.RemoteMonitor>,
+    activeMonitorIndex: Int,
+    displayMode: String,
+    deckButtons: List<DeckButton>,
     isFullDisplay: Boolean,
     onToggleFullDisplay: () -> Unit,
     onGoToConnect: () -> Unit,
@@ -613,11 +632,13 @@ private fun DisplayScreen(
     var annotateMode by remember { mutableStateOf(false) }
     var showAnnotateDock by remember { mutableStateOf(false) }
     var pinAnnotateDock by remember { mutableStateOf(false) }
+    var showQuickDeck by remember { mutableStateOf(false) }
     var isActivelyDrawing by remember { mutableStateOf(false) }
     var fillScreen by remember { mutableStateOf(true) }
     var frozen by remember { mutableStateOf(false) }
     var showKeyboardDialog by remember { mutableStateOf(false) }
     var stylusInRange by remember { mutableStateOf(false) }
+    val isExtended = displayMode.equals("extended", ignoreCase = true)
 
     // Professional Annotation Studio state (same rich toolset as Whiteboard)
     var activeTool by remember { mutableStateOf(DrawTool.PEN) }
@@ -677,6 +698,35 @@ private fun DisplayScreen(
                     )
                 }
                 item {
+                    FilterChip(
+                        selected = isExtended,
+                        onClick = {
+                            if (isExtended) client.enableMirrorMode(settings)
+                            else client.enableSecondMonitor(settings)
+                        },
+                        label = { Text(if (isExtended) "🖥️ ${tr("second_monitor")} ON" else "🖥️ ${tr("second_monitor")}") }
+                    )
+                }
+                if (monitors.size > 1) {
+                    items(monitors) { mon ->
+                        FilterChip(
+                            selected = activeMonitorIndex == mon.index,
+                            onClick = {
+                                val mode = if (mon.isPrimary) "mirror" else "extended"
+                                client.sendDisplayConfig(settings, monitorIndex = mon.index, mode = mode)
+                            },
+                            label = { Text(if (mon.isVirtual) "Virtual #${mon.index + 1}" else "Screen ${mon.index + 1}", fontSize = 11.sp) }
+                        )
+                    }
+                }
+                if (isExtended) {
+                    item {
+                        FilledTonalButton(onClick = { client.moveActiveWindowToSecondMonitor() }) {
+                            Text("⇄ ${tr("send_window")}")
+                        }
+                    }
+                }
+                item {
                     FilledTonalButton(onClick = onToggleFullDisplay) {
                         Icon(Icons.Default.Fullscreen, contentDescription = tr("full_display"), modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -689,8 +739,19 @@ private fun DisplayScreen(
                         onClick = {
                             annotateMode = !annotateMode
                             showAnnotateDock = annotateMode
+                            if (annotateMode) showQuickDeck = false
                         },
                         label = { Text("✒️ ${tr("annotate")}") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = showQuickDeck,
+                        onClick = {
+                            showQuickDeck = !showQuickDeck
+                            if (showQuickDeck) showAnnotateDock = false
+                        },
+                        label = { Text("🎛️ ${tr("nav_controls")}") }
                     )
                 }
                 item {
@@ -996,16 +1057,57 @@ private fun DisplayScreen(
                         )
                         TextButton(
                             onClick = {
-                                annotateMode = !annotateMode
-                                showAnnotateDock = annotateMode
+                                if (isExtended) client.enableMirrorMode(settings)
+                                else client.enableSecondMonitor(settings)
                             },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                if (annotateMode) "✒️ ON" else tr("annotate"),
+                                if (isExtended) "🖥️ 2nd" else "Mirror",
+                                color = if (isExtended) Color(0xFF34D399) else Color.White,
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (isExtended) {
+                            TextButton(
+                                onClick = { client.moveActiveWindowToSecondMonitor() },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                            ) {
+                                Text("⇄", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                annotateMode = !annotateMode
+                                showAnnotateDock = annotateMode
+                                if (annotateMode) showQuickDeck = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                if (annotateMode) "✒️ ON" else "✒️",
                                 color = if (annotateMode) Color(0xFF60A5FA) else Color.White,
                                 fontSize = 12.sp
                             )
+                        }
+                        TextButton(
+                            onClick = {
+                                showQuickDeck = !showQuickDeck
+                                if (showQuickDeck) showAnnotateDock = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                "🎛️",
+                                color = if (showQuickDeck) Color(0xFF60A5FA) else Color.White,
+                                fontSize = 12.sp
+                            )
+                        }
+                        TextButton(
+                            onClick = { showKeyboardDialog = true },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text("⌨️", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(
                             onClick = onToggleFullDisplay,
@@ -1014,6 +1116,46 @@ private fun DisplayScreen(
                             Icon(Icons.Default.FullscreenExit, contentDescription = tr("exit_full"), tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(3.dp))
                             Text(tr("exit_full"), color = Color.White, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+
+            // LAYER 2B-2: Floating Mini Control Deck Bar (usable right on top of 2nd Monitor / Full Display!)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showQuickDeck && !isActivelyDrawing,
+                enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
+                exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut(),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth()
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().pointerInput(Unit) {},
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = 10.dp
+                ) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🎛️ ${tr("nav_controls")}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            TextButton(
+                                onClick = { showQuickDeck = false },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("Hide", fontSize = 12.sp) }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(deckButtons, key = { it.id }) { btn ->
+                                Button(
+                                    onClick = { client.sendShortcut(btn.shortcut) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text("${btn.icon} ${btn.label}", fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
                 }

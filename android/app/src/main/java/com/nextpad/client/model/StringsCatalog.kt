@@ -63,7 +63,11 @@ object StringsCatalog {
             "redo" to "Redo",
             "save_png" to "Save PNG",
             "tools" to "Tools",
-            "run_in_background" to "Keep connection alive in background"
+            "run_in_background" to "Keep connection alive in background",
+            "second_monitor" to "2nd Monitor",
+            "mirror_mode" to "Mirror",
+            "send_window" to "Send Window →",
+            "open_second_monitor" to "Use as 2nd Monitor (Extended)"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -116,7 +120,11 @@ object StringsCatalog {
             "redo" to "إعادة",
             "save_png" to "حفظ PNG",
             "tools" to "الأدوات",
-            "run_in_background" to "الاستمرار في العمل بالخلفية عند تصغير التطبيق"
+            "run_in_background" to "الاستمرار في العمل بالخلفية عند تصغير التطبيق",
+            "second_monitor" to "شاشة ثانية",
+            "mirror_mode" to "عكس الشاشة",
+            "send_window" to "نقل النافذة ←",
+            "open_second_monitor" to "تشغيل كشاشة ثانية (توسيع)"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",
