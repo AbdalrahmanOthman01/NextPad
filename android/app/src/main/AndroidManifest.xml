@@ -30,7 +30,12 @@
             android:name=".transport.NextPadConnectionService"
             android:enabled="true"
             android:exported="false"
+            android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
+        <receiver
+            android:name=".transport.NextPadServiceActionReceiver"
+            android:enabled="true"
+            android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"

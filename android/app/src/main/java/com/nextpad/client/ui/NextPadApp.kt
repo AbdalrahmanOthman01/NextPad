@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.view.MotionEvent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -149,7 +150,9 @@ fun NextPadApp(
     context: Context,
     onImmersiveModeChanged: (Boolean) -> Unit = {},
     onOrientationChanged: (Int) -> Unit = {},
-    onKeepScreenOnChanged: (Boolean) -> Unit = {}
+    onKeepScreenOnChanged: (Boolean) -> Unit = {},
+    onMoveToBackground: () -> Unit = {},
+    onExitApp: () -> Unit = {}
 ) {
     val repo = remember { SettingsRepository(context) }
     val updater = remember { AppUpdater(context) }
@@ -239,6 +242,17 @@ fun NextPadApp(
 
     val connState by client.state.collectAsState()
     val telemetry by client.telemetry.collectAsState()
+
+    // Pressing Back while connected with Background Mode enabled moves NEXTPAD smoothly to the background
+    // instead of destroying the Activity. Swiping from Recents, tapping "Disconnect & Close" in the
+    // notification, or tapping "Disconnect & Exit NEXTPAD" closes the app and service completely.
+    BackHandler(enabled = settings.runInBackground && connState != ConnectionState.DISCONNECTED) {
+        if (isFullDisplay) {
+            isFullDisplay = false
+        } else {
+            onMoveToBackground()
+        }
+    }
 
     // Smart connected-screen rotation + keep-awake:
     // Automatically rotates to Sensor Landscape on connected Display (left/right USB) and unlocks
@@ -451,6 +465,8 @@ fun NextPadApp(
                             updateSettings(it)
                             if (!it.runInBackground) {
                                 NextPadConnectionService.stop(context)
+                            } else if (connState != ConnectionState.DISCONNECTED) {
+                                NextPadConnectionService.start(context)
                             }
                             if (connState == ConnectionState.CONNECTED) {
                                 client.sendDisplayConfig(it)
@@ -459,6 +475,7 @@ fun NextPadApp(
                         onCheckUpdates = { triggerUpdateCheck(showPopupIfFound = true) },
                         onAcceptUpdate = { rel -> acceptAndInstallUpdate(rel) },
                         onLaunchOnboarding = { showOnboarding = true },
+                        onExitApp = onExitApp,
                         onOpenUrl = { url ->
                             runCatching {
                                 context.startActivity(
@@ -1986,6 +2003,7 @@ private fun SettingsScreen(
     onCheckUpdates: () -> Unit,
     onAcceptUpdate: (ReleaseHistoryItem) -> Unit,
     onLaunchOnboarding: () -> Unit,
+    onExitApp: () -> Unit,
     onOpenUrl: (String) -> Unit,
     tr: (String) -> String
 ) {
@@ -2195,7 +2213,19 @@ private fun SettingsScreen(
                     Text("Decode: ${"%.1f".format(telemetry.decodeMs)} ms  |  Battery: ${telemetry.batteryPercent}% (${telemetry.temperatureC}°C)", fontSize = 12.sp)
                     Text("Device ID: ${settings.deviceId}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onLaunchOnboarding) { Text("Re-open Setup Guide") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onLaunchOnboarding,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Setup Guide", fontSize = 12.sp) }
+                        Button(
+                            onClick = onExitApp,
+                            modifier = Modifier.weight(1f),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error
+                            )
+                        ) { Text(tr("exit_app"), fontSize = 12.sp, maxLines = 1) }
+                    }
                 }
             }
         }

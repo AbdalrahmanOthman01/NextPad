@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.7.1",
+            version = "1.7.1",
+            title = "NEXTPAD v1.7.1 — Reliable Android Background Close & Exit Fix",
+            releaseNotes = "• Fixed Android background service closing: swiping NEXTPAD away from Recent Apps now cleanly disconnects, stops the Foreground Service, and removes the notification\n• Upgraded notification 'Disconnect & Close' action to BroadcastReceiver (fixes Android 12–15 silent service block)\n• Added 1-tap 'Disconnect & Exit NEXTPAD' button in Settings and smooth Back-to-background minimization while connected",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.7.1",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.7.1/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.7.0",
             version = "1.7.0",
             title = "NEXTPAD v1.7.0 — Auto MTT Virtual Display Lifecycle & Smart Auto-Rotation",

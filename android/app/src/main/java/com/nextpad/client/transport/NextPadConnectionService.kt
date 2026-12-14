@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -22,7 +23,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Process-scoped holder keeping the active NextPadClient alive when MainActivity
- * is backgrounded or swiped away while Background Mode is enabled.
+ * is minimized/backgrounded while Background Mode is enabled, and coordinating
+ * clean shutdown when the user explicitly closes the app.
  */
 object NextPadSessionHolder {
     @Volatile
@@ -30,6 +32,9 @@ object NextPadSessionHolder {
 
     @Volatile
     private var tokenCallback: ((String) -> Unit)? = null
+
+    @Volatile
+    private var exitCallback: (() -> Unit)? = null
 
     fun getOrCreate(context: Context, onTokenIssued: (String) -> Unit): NextPadClient {
         tokenCallback = onTokenIssued
@@ -41,12 +46,37 @@ object NextPadSessionHolder {
     }
 
     fun getExisting(): NextPadClient? = instance
+
+    fun registerExitCallback(cb: (() -> Unit)?) {
+        exitCallback = cb
+    }
+
+    fun triggerExitActivity() {
+        runCatching { exitCallback?.invoke() }
+    }
+}
+
+/**
+ * Reliable BroadcastReceiver for the notification's "Disconnect & Close" action.
+ * Using PendingIntent.getBroadcast avoids Android 12+ BackgroundServiceStartNotAllowedException
+ * that silently drops PendingIntent.getService calls from background notifications.
+ */
+class NextPadServiceActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == NextPadConnectionService.ACTION_STOP) {
+            NextPadSessionHolder.getExisting()?.disconnect()
+            NextPadConnectionService.stop(context)
+            NextPadSessionHolder.triggerExitActivity()
+        }
+    }
 }
 
 class NextPadConnectionService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var observerJob: Job? = null
+    @Volatile
+    private var stopping = false
 
     override fun onCreate() {
         super.onCreate()
@@ -54,14 +84,13 @@ class NextPadConnectionService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            NextPadSessionHolder.getExisting()?.disconnect()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+        if (intent == null || intent.action == ACTION_STOP) {
+            shutdownServiceCompletely()
             return START_NOT_STICKY
         }
 
-        val initialNotif = buildNotification("NEXTPAD Background Service", "Keeping connection active in background")
+        stopping = false
+        val initialNotif = buildNotification("NEXTPAD Connected", "Running in background — tap Close to exit")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, initialNotif, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
@@ -69,24 +98,72 @@ class NextPadConnectionService : Service() {
         }
 
         observeSessionState()
-        return START_STICKY
+        // START_NOT_STICKY prevents Android from zombie-restarting the service after the user closes the app.
+        return START_NOT_STICKY
+    }
+
+    /**
+     * Called by Android ONLY when the user explicitly swipes NEXTPAD away from Recent Apps.
+     * Pressing Home or switching apps does NOT invoke this, so background streaming stays alive
+     * when minimized, while swiping the app away closes everything cleanly.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        shutdownServiceCompletely()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    private fun shutdownServiceCompletely() {
+        if (stopping) return
+        stopping = true
+        observerJob?.cancel()
+        observerJob = null
+        NextPadSessionHolder.getExisting()?.disconnect()
+        removeNotificationAndForeground()
+        stopSelf()
+    }
+
+    private fun removeNotificationAndForeground() {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        }
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.cancel(NOTIFICATION_ID)
+        }
     }
 
     private fun observeSessionState() {
         observerJob?.cancel()
         val client = NextPadSessionHolder.getExisting() ?: return
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        var sawActiveState = false
 
         observerJob = serviceScope.launch {
             combine(client.state, client.telemetry) { state, tel -> state to tel }
                 .collect { (state, tel) ->
+                    if (stopping) return@collect
+                    if (state != ConnectionState.DISCONNECTED) {
+                        sawActiveState = true
+                    } else if (sawActiveState) {
+                        // Session disconnected cleanly — stop foreground service so no stuck notification remains.
+                        shutdownServiceCompletely()
+                        return@collect
+                    }
+
                     val (title, text) = when (state) {
                         ConnectionState.CONNECTED -> "NEXTPAD Connected" to "${tel.hostName.ifBlank { "Windows Host" }} • ${"%.0f".format(tel.fps)} FPS • ${"%.0f".format(tel.transportRttMs)} ms"
-                        ConnectionState.CONNECTING -> "NEXTPAD Connecting..." to "Reconnecting to Windows Host in background"
+                        ConnectionState.CONNECTING -> "NEXTPAD Connecting..." to "Connecting to Windows Host in background"
                         ConnectionState.PAIRING_REQUIRED -> "NEXTPAD Pairing Required" to "Tap to enter the 6-digit PIN"
-                        ConnectionState.DISCONNECTED -> "NEXTPAD Standby" to "Ready in background — tap to open"
+                        ConnectionState.DISCONNECTED -> "NEXTPAD Starting..." to "Preparing connection"
                     }
-                    nm.notify(NOTIFICATION_ID, buildNotification(title, text))
+                    if (!stopping) {
+                        nm.notify(NOTIFICATION_ID, buildNotification(title, text))
+                    }
                 }
         }
     }
@@ -117,10 +194,10 @@ class NextPadConnectionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val stopIntent = Intent(this, NextPadConnectionService::class.java).apply {
+        val stopIntent = Intent(this, NextPadServiceActionReceiver::class.java).apply {
             action = ACTION_STOP
         }
-        val stopPending = PendingIntent.getService(
+        val stopPending = PendingIntent.getBroadcast(
             this,
             1,
             stopIntent,
@@ -134,13 +211,16 @@ class NextPadConnectionService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(openPending)
-            .addAction(0, "Disconnect", stopPending)
+            .addAction(0, "Disconnect & Close", stopPending)
             .build()
     }
 
     override fun onDestroy() {
+        stopping = true
         observerJob?.cancel()
+        observerJob = null
         serviceScope.cancel()
+        removeNotificationAndForeground()
         super.onDestroy()
     }
 
@@ -166,10 +246,14 @@ class NextPadConnectionService : Service() {
         }
 
         fun stop(context: Context) {
-            val intent = Intent(context.applicationContext, NextPadConnectionService::class.java).apply {
-                action = ACTION_STOP
+            val appCtx = context.applicationContext
+            runCatching {
+                val nm = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                nm.cancel(NOTIFICATION_ID)
             }
-            runCatching { context.applicationContext.stopService(intent) }
+            runCatching {
+                appCtx.stopService(Intent(appCtx, NextPadConnectionService::class.java))
+            }
         }
     }
 }

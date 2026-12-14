@@ -13,6 +13,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.nextpad.client.transport.NextPadConnectionService
+import com.nextpad.client.transport.NextPadSessionHolder
 import com.nextpad.client.ui.NextPadApp
 
 class MainActivity : ComponentActivity() {
@@ -20,6 +22,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         requestNotificationPermissionIfNeeded()
+        NextPadSessionHolder.registerExitCallback {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    finishAndRemoveTask()
+                }
+            }
+        }
         setContent {
             NextPadApp(
                 context = this,
@@ -35,9 +44,22 @@ class MainActivity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                },
+                onMoveToBackground = {
+                    moveTaskToBack(true)
+                },
+                onExitApp = {
+                    NextPadSessionHolder.getExisting()?.disconnect()
+                    NextPadConnectionService.stop(this)
+                    finishAndRemoveTask()
                 }
             )
         }
+    }
+
+    override fun onDestroy() {
+        NextPadSessionHolder.registerExitCallback(null)
+        super.onDestroy()
     }
 
     private fun requestNotificationPermissionIfNeeded() {

@@ -87,7 +87,8 @@ object StringsCatalog {
             "orient_auto_land" to "Auto Landscape",
             "orient_free" to "Free 360°",
             "orient_landscape" to "Landscape",
-            "orient_portrait" to "Portrait"
+            "orient_portrait" to "Portrait",
+            "exit_app" to "Disconnect & Exit NEXTPAD"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -164,7 +165,8 @@ object StringsCatalog {
             "orient_auto_land" to "أفقي تلقائي",
             "orient_free" to "تدوير حر 360°",
             "orient_landscape" to "أفقي دائم",
-            "orient_portrait" to "عمودي"
+            "orient_portrait" to "عمودي",
+            "exit_app" to "قطع الاتصال وإنهاء NEXTPAD"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",
