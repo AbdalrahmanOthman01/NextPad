@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="dark">
+<html lang="en" dir="ltr" data-theme="dark" data-ui="glass" data-accent="blue">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXTPAD — USB Interactive Display, Graphics Tablet &amp; Touchpad</title>
-  <meta name="description" content="Transform your Android phone or tablet into a low-latency, 100% offline Windows extended display, graphics tablet, whiteboard, and touchpad. Download EXE & APK." />
+  <title>NEXTPAD — USB Second Monitor, Graphics Tablet &amp; Touchpad for Windows + Android</title>
+  <meta name="description" content="Transform your Android phone or tablet into a low-latency, 100% offline Windows extended second monitor, graphics tablet, whiteboard, and touchpad. Apple Glass UI, Arabic RTL, free &amp; open source." />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,44 +12,56 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Header / Navigation -->
-  <header class="navbar" id="navbar">
-    <div class="container nav-inner">
-      <a href="#top" class="brand" aria-label="NEXTPAD Home">
-        <span class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 32 32" width="28" height="28">
-            <rect x="3" y="6" width="26" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="2.5"/>
-            <path d="M10 20 L22 12" stroke="#10B981" stroke-width="2.5" stroke-linecap="round"/>
-          </svg>
-        </span>
-        <span class="brand-name">NEXTPAD</span>
-        <span class="version-pill">v1.6</span>
-      </a>
+  <!-- Ambient Atmospheric Orbs (Apple Glass Vibrancy) -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+    <div class="grid-overlay"></div>
+  </div>
 
-      <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
-        <a href="#features" data-i18n="nav_features">Features</a>
-        <a href="#how-it-works" data-i18n="nav_howto">How It Works</a>
-        <a href="#architecture" data-i18n="nav_arch">Architecture</a>
-        <a href="#download" data-i18n="nav_download">Download</a>
-        <a href="#about" data-i18n="nav_about">About Us</a>
-      </nav>
-
-      <div class="nav-actions">
-        <button class="icon-btn" id="glassToggle" type="button" aria-label="Toggle Apple Glass UI" title="Switch Apple Glass / Classic UI">
-          <span id="glassLabel">✨ Glass</span>
-        </button>
-        <button class="icon-btn" id="langToggle" type="button" aria-label="Switch Language" title="Switch English / العربية">
-          <span id="langLabel">العربية</span>
-        </button>
-        <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle Light/Dark Theme" title="Toggle Theme">
-          <span id="themeIcon" aria-hidden="true">☀️</span>
-        </button>
-        <a class="btn btn-sm btn-primary nav-cta" href="https://github.com/AbdalrahmanOthman01/NextPad" target="_blank" rel="noopener">
-          GitHub
+  <!-- Floating Glass Navbar -->
+  <header class="navbar-wrap" id="navbar">
+    <div class="container">
+      <div class="navbar-pill">
+        <a href="#top" class="brand" aria-label="NEXTPAD Home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="22" height="22">
+              <rect x="3" y="6" width="26" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2.6"/>
+              <path d="M10 20 L22 12" stroke="var(--secondary)" stroke-width="2.6" stroke-linecap="round"/>
+              <circle cx="22" cy="12" r="2.2" fill="var(--secondary)"/>
+            </svg>
+          </span>
+          <span class="brand-name">NEXTPAD</span>
+          <span class="version-pill">v1.6</span>
         </a>
-        <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle Menu" aria-expanded="false">
-          <span></span><span></span><span></span>
-        </button>
+
+        <nav class="nav-links" id="navLinks" aria-label="Primary Navigation">
+          <a href="#features" data-i18n="nav_features">Features</a>
+          <a href="#customizer" data-i18n="nav_customize">Customize UI</a>
+          <a href="#how-it-works" data-i18n="nav_howto">Quick Start</a>
+          <a href="#releases" data-i18n="nav_releases">Releases</a>
+          <a href="#download" data-i18n="nav_download">Download</a>
+          <a href="#about" data-i18n="nav_about">About Us</a>
+        </nav>
+
+        <div class="nav-actions">
+          <button class="chip-btn" id="glassToggle" type="button" title="Toggle Apple Glass / Classic UI">
+            <span id="glassLabel">✨ Glass</span>
+          </button>
+          <button class="chip-btn" id="langToggle" type="button" title="Switch English / العربية">
+            <span id="langLabel">العربية</span>
+          </button>
+          <button class="icon-only-btn" id="themeToggle" type="button" aria-label="Toggle Light/Dark Theme" title="Toggle Theme">
+            <span id="themeIcon" aria-hidden="true">☀️</span>
+          </button>
+          <a class="btn btn-sm btn-primary nav-cta" href="https://github.com/AbdalrahmanOthman01/NextPad" target="_blank" rel="noopener">
+            GitHub
+          </a>
+          <button class="menu-toggle" id="menuToggle" type="button" aria-label="Toggle Menu" aria-expanded="false">
+            <span></span><span></span><span></span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -57,105 +69,156 @@
   <main id="top">
     <!-- Hero Section -->
     <section class="hero">
-      <div class="hero-glow" aria-hidden="true"></div>
       <div class="container hero-grid">
-        <div class="hero-copy">
-          <div class="eyebrow-badge">
+        <div class="hero-copy reveal">
+          <a href="#releases" class="eyebrow-pill">
             <span class="pulse-dot" aria-hidden="true"></span>
-            <span data-i18n="hero_badge">USB-First • 100% Offline • Open Source</span>
-          </div>
-          <h1 data-i18n="hero_title">Turn Your Android Into a Pro Windows Display &amp; Drawing Tablet</h1>
+            <span data-i18n="hero_badge">v1.6 • Apple Glass UI • 100% Offline • Open Source</span>
+            <span class="eyebrow-arrow" aria-hidden="true">→</span>
+          </a>
+
+          <h1 data-i18n="hero_title">
+            Your Android, Elevated Into a <span class="gradient-text">Pro Windows Display</span> &amp; Drawing Studio.
+          </h1>
+
           <p class="hero-subtitle" data-i18n="hero_subtitle">
-            Low-latency screen mirroring, Windows Ink stylus support, teaching whiteboard with PNG/PDF export, multi-touch trackpad, and customizable control deck — with zero cloud accounts or subscriptions.
+            Turn any Android phone or tablet into a low-latency USB second monitor, Windows Ink drawing tablet, teaching whiteboard, and precision trackpad — engineered with Apple Glass translucency, Arabic RTL, background persistence, and zero cloud accounts.
           </p>
 
           <div class="hero-buttons">
             <a class="btn btn-primary btn-lg" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.exe">
-              <span class="btn-icon" aria-hidden="true">🪟</span>
+              <span aria-hidden="true">🪟</span>
               <span data-i18n="dl_exe">Download Windows (.exe)</span>
             </a>
-            <a class="btn btn-secondary btn-lg" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.apk">
-              <span class="btn-icon" aria-hidden="true">🤖</span>
+            <a class="btn btn-glass btn-lg" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.apk">
+              <span aria-hidden="true">🤖</span>
               <span data-i18n="dl_apk">Download Android (.apk)</span>
             </a>
           </div>
 
-          <div class="hero-metrics">
-            <div class="metric-item">
+          <div class="hero-stats">
+            <div class="stat-pill">
               <strong>60–144 Hz</strong>
-              <span data-i18n="metric_hz">Configurable Refresh</span>
+              <span data-i18n="metric_hz">IddCx Virtual Display</span>
             </div>
-            <div class="metric-item">
+            <div class="stat-pill">
+              <strong>2+ hrs</strong>
+              <span data-i18n="metric_tested">Pressure Stress-Tested</span>
+            </div>
+            <div class="stat-pill">
               <strong>HMAC-SHA256</strong>
-              <span data-i18n="metric_sec">6-Digit PIN Pairing</span>
+              <span data-i18n="metric_sec">Offline 6-Digit PIN</span>
             </div>
-            <div class="metric-item">
-              <strong>EN + AR</strong>
-              <span data-i18n="metric_rtl">Native LTR &amp; RTL</span>
-            </div>
-            <div class="metric-item">
-              <strong>0 Cloud</strong>
-              <span data-i18n="metric_offline">Works Anywhere Offline</span>
+            <div class="stat-pill">
+              <strong>EN + AR RTL</strong>
+              <span data-i18n="metric_rtl">Instant Live Switch</span>
             </div>
           </div>
         </div>
 
-        <!-- Interactive Visual Showcase -->
-        <div class="hero-visual" aria-label="NEXTPAD Windows and Android live preview">
-          <div class="device-stage">
-            <div class="desktop-mockup">
-              <div class="window-bar">
-                <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
-                <span class="window-title">NEXTPAD Host — Windows 11</span>
-                <span class="status-pill">● USB Tunnel Ready</span>
-              </div>
-              <div class="desktop-body">
-                <div class="mock-sidebar">
-                  <div class="mock-nav active">Home</div>
-                  <div class="mock-nav">Display</div>
-                  <div class="mock-nav">Stylus</div>
-                  <div class="mock-nav">Drawing</div>
-                  <div class="mock-nav">Deck</div>
+        <!-- Interactive Live Preview Stage -->
+        <div class="hero-stage reveal">
+          <div class="stage-shell glass-surface">
+            <div class="stage-tabs" role="tablist" aria-label="Preview Modes">
+              <button class="stage-tab active" data-mode="extend" type="button">🖥️ 2nd Monitor</button>
+              <button class="stage-tab" data-mode="annotate" type="button">✒️ Draw Live</button>
+              <button class="stage-tab" data-mode="deck" type="button">🎛️ Control Deck</button>
+            </div>
+
+            <!-- Windows Host Mockup -->
+            <div class="win-mock">
+              <div class="win-bar">
+                <div class="traffic">
+                  <span class="t-red"></span><span class="t-yellow"></span><span class="t-green"></span>
                 </div>
-                <div class="mock-content">
-                  <div class="pin-card">
-                    <span class="pin-label">PAIRING PIN</span>
-                    <span class="pin-digits">482 910</span>
+                <span class="win-title">NEXTPAD Host v1.6 — Windows 11</span>
+                <span class="live-chip">● USB ADB Active</span>
+              </div>
+              <div class="win-content">
+                <div class="win-nav">
+                  <span class="w-item active">Home</span>
+                  <span class="w-item">Display</span>
+                  <span class="w-item">Stylus</span>
+                  <span class="w-item">Deck</span>
+                  <span class="w-item">Glass UI</span>
+                </div>
+                <div class="win-main">
+                  <div class="pin-strip">
+                    <div>
+                      <small>PAIRING PIN</small>
+                      <div class="pin-code">482 910</div>
+                    </div>
+                    <div class="win-badges">
+                      <span class="mini-pill">IddCx Ready</span>
+                      <span class="mini-pill accent">Tray Mode</span>
+                    </div>
                   </div>
-                  <div class="stats-row">
-                    <div class="mini-stat"><span>FPS</span><b>120.0</b></div>
-                    <div class="mini-stat"><span>RTT</span><b>3.4 ms</b></div>
-                    <div class="mini-stat"><span>INK</span><b>Active</b></div>
+                  <div class="telemetry-strip">
+                    <div class="t-cell"><span>FPS</span><b>120.0</b></div>
+                    <div class="t-cell"><span>RTT</span><b>3.2 ms</b></div>
+                    <div class="t-cell"><span>INK</span><b>1024 lvl</b></div>
+                    <div class="t-cell"><span>CURSOR</span><b>Native</b></div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div class="usb-connector" aria-hidden="true">
-              <span class="usb-line"></span>
-              <span class="usb-chip">USB-C / ADB</span>
-              <span class="usb-line"></span>
+            <div class="cable-bridge" aria-hidden="true">
+              <span class="cable-glow"></span>
+              <span class="cable-tag">USB-C • NPAD v1 • Offline</span>
+              <span class="cable-glow"></span>
             </div>
 
-            <div class="tablet-mockup">
-              <div class="tablet-screen">
-                <div class="tablet-toolbar">
-                  <span>✒️ Pen</span>
-                  <span>🔴 Laser</span>
-                  <span>📄 PDF</span>
-                  <span class="tab-fps">USB 120Hz</span>
+            <!-- Interactive Android Tablet Mockup -->
+            <div class="tablet-mock">
+              <div class="tablet-bezel">
+                <div class="tablet-top-bar">
+                  <span id="stageModeLabel">🖥️ Extended Monitor #2 • 120Hz</span>
+                  <span class="tab-pill-badge" id="stageHint">Try drawing below ↓</span>
                 </div>
-                <svg class="ink-canvas" viewBox="0 0 320 120" preserveAspectRatio="none">
-                  <path d="M22 86 C65 20, 115 24, 150 64 S235 104, 294 34" fill="none" stroke="url(#strokeGrad)" stroke-width="5" stroke-linecap="round" class="animated-stroke"/>
-                  <defs>
-                    <linearGradient id="strokeGrad" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stop-color="#3B82F6"/>
-                      <stop offset="100%" stop-color="#10B981"/>
-                    </linearGradient>
-                  </defs>
-                  <circle cx="294" cy="34" r="6" fill="#EF4444" class="laser-pulse"/>
-                </svg>
-                <div class="tablet-dock">
+
+                <!-- Mode 1: Second Monitor View -->
+                <div class="stage-pane active" id="pane-extend">
+                  <div class="dual-screen-demo">
+                    <div class="demo-app-win">
+                      <div class="demo-app-head"><span></span><span></span><span></span> <em>Extended Workspace — Monitor #2</em></div>
+                      <div class="demo-code-lines">
+                        <span class="ln w70"></span>
+                        <span class="ln w90 accent-ln"></span>
+                        <span class="ln w55"></span>
+                        <span class="ln w80 green-ln"></span>
+                      </div>
+                      <div class="floating-cursor" aria-hidden="true">▲</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mode 2: Interactive Live Drawing Canvas -->
+                <div class="stage-pane" id="pane-annotate">
+                  <div class="mini-canvas-wrap">
+                    <canvas id="heroCanvas" width="480" height="150"></canvas>
+                    <div class="mini-canvas-tools">
+                      <button type="button" class="mini-dot active" data-col="#3B82F6" style="background:#3B82F6" aria-label="Blue"></button>
+                      <button type="button" class="mini-dot" data-col="#10B981" style="background:#10B981" aria-label="Green"></button>
+                      <button type="button" class="mini-dot" data-col="#F43F5E" style="background:#F43F5E" aria-label="Red"></button>
+                      <button type="button" class="mini-dot" data-col="#F59E0B" style="background:#F59E0B" aria-label="Amber"></button>
+                      <button type="button" class="mini-clear-btn" id="clearHeroCanvas">Clear</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Mode 3: Control Deck Preview -->
+                <div class="stage-pane" id="pane-deck">
+                  <div class="mini-deck-grid">
+                    <button type="button" class="deck-tile" data-toast="Sent Ctrl+C"><span>📋</span><b>Copy</b></button>
+                    <button type="button" class="deck-tile" data-toast="Sent Ctrl+V"><span>📥</span><b>Paste</b></button>
+                    <button type="button" class="deck-tile" data-toast="Sent Win+Shift+S"><span>📷</span><b>Snip</b></button>
+                    <button type="button" class="deck-tile" data-toast="Sent Win+Shift+Right"><span>⇄</span><b>2nd Mon</b></button>
+                  </div>
+                  <div class="deck-toast" id="deckToast">Tap any macro tile to preview</div>
+                </div>
+
+                <div class="tablet-nav-pill">
                   <span>Connect</span>
                   <span class="active">Display</span>
                   <span>Draw</span>
@@ -169,182 +232,217 @@
       </div>
     </section>
 
-    <!-- Features Section -->
+    <!-- Bento Features Section -->
     <section class="section" id="features">
       <div class="container">
-        <div class="section-header">
-          <span class="section-tag" data-i18n="feat_tag">CAPABILITIES</span>
-          <h2 data-i18n="feat_title">Engineered for Artists, Teachers, Developers &amp; Students</h2>
-          <p data-i18n="feat_desc">Every feature is built natively on Windows and Android with honest telemetry and zero cloud dependencies.</p>
+        <div class="section-header reveal">
+          <span class="section-tag" data-i18n="feat_tag">CRAFTED CAPABILITIES</span>
+          <h2 data-i18n="feat_title">Everything You Need in One Cohesive Workspace</h2>
+          <p data-i18n="feat_desc">Built natively with .NET 10 WPF on Windows and Kotlin + Jetpack Compose on Android — zero cloud lock-in, honest live telemetry.</p>
         </div>
 
-        <div class="cards-grid">
-          <article class="feature-card">
-            <div class="feature-icon">🔌</div>
+        <div class="bento-grid">
+          <!-- Wide Spotlight Card 1 -->
+          <article class="bento-card bento-wide glass-surface reveal">
+            <div class="bento-top">
+              <span class="bento-icon">🖥️</span>
+              <span class="bento-tag">Extended Display + Auto IddCx</span>
+            </div>
+            <h3 data-i18n="f2_title">True Second Monitor — Ready in One Click</h3>
+            <p data-i18n="f2_body">Automatically checks and installs the SignPath-signed Windows IddCx Virtual Display Driver on startup, extends your Windows desktop, and lets you beam any active window onto Android while keeping Touch, Stylus, Mouse Cursor, Annotate, and Control Deck 100% active on Screen #2.</p>
+            <div class="bento-chips">
+              <span>60 / 90 / 120 / 144 Hz</span>
+              <span>Native Mouse Cursor</span>
+              <span>⇄ Send Window</span>
+              <span>Multi-Monitor Mapping</span>
+            </div>
+          </article>
+
+          <!-- Wide Spotlight Card 2 -->
+          <article class="bento-card bento-wide glass-surface reveal">
+            <div class="bento-top">
+              <span class="bento-icon">✒️</span>
+              <span class="bento-tag">Windows Ink + Pro Annotate</span>
+            </div>
+            <h3 data-i18n="f3_title">Studio Stylus, Auto-Hide Annotate &amp; Whiteboard</h3>
+            <p data-i18n="f3_body">Hardware pressure (1024 levels), tilt, hover, eraser, and palm rejection flow into Windows Ink via 36-byte binary packets. Switch to Pro Annotate Studio (Pen, Highlighter, Line, Arrow, Rect, Circle, Laser, Eraser) with an auto-disappearing dock and PNG/PDF export.</p>
+            <div class="bento-chips">
+              <span>Auto-Hide Dock</span>
+              <span>Transparent Desktop Overlay</span>
+              <span>PNG &amp; PDF Export</span>
+              <span>Custom Pressure Gamma</span>
+            </div>
+          </article>
+
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">🔌</span></div>
             <h3 data-i18n="f1_title">USB-First &amp; Offline LAN</h3>
-            <p data-i18n="f1_body">Automatic ADB USB tunneling (127.0.0.1:47620) for ultra-low jitter, plus optional local Wi-Fi discovery and strict USB-Only mode that closes all network ports.</p>
+            <p data-i18n="f1_body">Automatic ADB USB tunneling (`127.0.0.1:47620`) for ultra-low jitter, optional local Wi-Fi UDP discovery, and strict USB-Only mode.</p>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-icon">🖥️</div>
-            <h3 data-i18n="f2_title">Mirroring &amp; Virtual Display</h3>
-            <p data-i18n="f2_body">Instant multi-monitor screen mirroring out of the box, plus a Windows UMDF 2.0 Indirect Display Driver (IddCx) module for true extended desktop support.</p>
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">⚡</span></div>
+            <h3 data-i18n="f9_title">Persistent Background Mode</h3>
+            <p data-i18n="f9_body">Windows minimizes cleanly to the System Tray with single-instance wake-up; Android runs a Foreground Service so switching apps never drops your session.</p>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-icon">✒️</div>
-            <h3 data-i18n="f3_title">Stylus &amp; Windows Ink</h3>
-            <p data-i18n="f3_body">Captures native Android stylus pressure, tilt, orientation, hover, barrel button, and eraser with palm rejection and custom gamma curves injected into Windows Ink.</p>
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">👆</span></div>
+            <h3 data-i18n="f5_title">Touchpad, Gestures &amp; Deck</h3>
+            <p data-i18n="f5_body">Relative trackpad, drag-lock, pinch zoom, 3/4-finger Windows gestures, Arabic/English Unicode keyboard, and floating Control Deck macros.</p>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-icon">🎨</div>
-            <h3 data-i18n="f4_title">Teaching Whiteboard &amp; Overlay</h3>
-            <p data-i18n="f4_body">Multi-page whiteboard with pen, highlighter, shapes, arrows, undo/redo, live transparent desktop annotation overlay, red laser pointer, freeze-screen, and PNG/PDF export.</p>
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">🔄</span></div>
+            <h3 data-i18n="f10_title">In-App GitHub Updater</h3>
+            <p data-i18n="f10_body">Checks GitHub Releases automatically, shows offline-cached Update History, verifies PE/APK integrity, and installs updates in one tap.</p>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-icon">👆</div>
-            <h3 data-i18n="f5_title">Precision Touchpad &amp; Keyboard</h3>
-            <p data-i18n="f5_body">Relative pointer tracking, tap/double-tap/right-click, drag lock, scroll, pinch-to-zoom, 3 &amp; 4-finger Windows gestures, and full Unicode Arabic/English typing.</p>
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">🌍</span></div>
+            <h3 data-i18n="f7_title">Arabic RTL &amp; 5 Languages</h3>
+            <p data-i18n="f7_body">First-class Arabic (RTL) and English (LTR) plus French, Spanish, and German — instant switching with zero restart.</p>
           </article>
 
-          <article class="feature-card">
-            <div class="feature-icon">🎛️</div>
-            <h3 data-i18n="f6_title">Custom Control Deck</h3>
-            <p data-i18n="f6_body">Build one-tap shortcut and macro grids for coding, design, and presentations (Ctrl+C, Win+Shift+S, slide navigation) with JSON profile export and import.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">🌍</div>
-            <h3 data-i18n="f7_title">Arabic RTL &amp; Multilingual</h3>
-            <p data-i18n="f7_body">First-class Arabic (RTL) and English (LTR) plus French, Spanish, and German. Switch languages and Light/Dark themes instantly with no restart required.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon">🔒</div>
-            <h3 data-i18n="f8_title">Zero-Trust Pairing Security</h3>
-            <p data-i18n="f8_body">6-digit PIN verified via constant-time HMAC-SHA256 challenge-response. Unauthenticated input is strictly blocked and paired devices auto-reconnect cleanly.</p>
+          <article class="bento-card glass-surface reveal">
+            <div class="bento-top"><span class="bento-icon">🔒</span></div>
+            <h3 data-i18n="f8_title">Zero-Trust Pairing</h3>
+            <p data-i18n="f8_body">6-digit PIN verified via constant-time HMAC-SHA256 challenge-response. Unauthenticated input is strictly rejected.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- How It Works -->
-    <section class="section section-alt" id="how-it-works">
+    <!-- Interactive Live "Customize Your UI" Studio Showcase -->
+    <section class="section section-alt" id="customizer">
       <div class="container">
-        <div class="section-header">
+        <div class="customizer-panel glass-surface reveal">
+          <div class="customizer-copy">
+            <span class="section-tag" data-i18n="cust_tag">CUSTOMIZE YOUR UI</span>
+            <h2 data-i18n="cust_title">Apple Glass UI &amp; Live Personalization</h2>
+            <p data-i18n="cust_desc">
+              Try it right now on this page — the exact same UI Customizer lives inside both Windows (with native Windows 11 Acrylic/Mica backdrop) and Android (with frosted specular glass &amp; floating pill nav).
+            </p>
+          </div>
+
+          <div class="customizer-controls">
+            <div class="ctrl-group">
+              <label data-i18n="cust_style">Interface Material</label>
+              <div class="pill-row">
+                <button type="button" class="seg-btn active" data-ui-choice="glass">✨ Apple Glass</button>
+                <button type="button" class="seg-btn" data-ui-choice="classic">◻️ Classic Crisp</button>
+                <button type="button" class="seg-btn" data-ui-choice="elevated">💎 Studio Elevated</button>
+              </div>
+            </div>
+
+            <div class="ctrl-group">
+              <label data-i18n="cust_accent">Live Accent Color</label>
+              <div class="swatch-row">
+                <button type="button" class="accent-dot active" data-accent-choice="blue" style="background:#3B82F6" aria-label="Cobalt Blue">✓</button>
+                <button type="button" class="accent-dot" data-accent-choice="indigo" style="background:#6366F1" aria-label="Apple Indigo"></button>
+                <button type="button" class="accent-dot" data-accent-choice="emerald" style="background:#10B981" aria-label="Emerald Mint"></button>
+                <button type="button" class="accent-dot" data-accent-choice="rose" style="background:#F43F5E" aria-label="Rose Coral"></button>
+                <button type="button" class="accent-dot" data-accent-choice="amber" style="background:#F59E0B" aria-label="Amber Gold"></button>
+                <button type="button" class="accent-dot" data-accent-choice="violet" style="background:#A855F7" aria-label="Violet Orchid"></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Start -->
+    <section class="section" id="how-it-works">
+      <div class="container">
+        <div class="section-header reveal">
           <span class="section-tag" data-i18n="how_tag">QUICK START</span>
-          <h2 data-i18n="how_title">Up and Running in 60 Seconds</h2>
-          <p data-i18n="how_desc">No accounts, no login screens, no internet required.</p>
+          <h2 data-i18n="how_title">Connected in Under 60 Seconds</h2>
+          <p data-i18n="how_desc">Zero accounts. Zero subscriptions. Works completely offline.</p>
         </div>
 
         <div class="steps-grid">
-          <div class="step-card">
+          <div class="step-card glass-surface reveal">
             <div class="step-num">01</div>
-            <h3 data-i18n="s1_title">Install Host &amp; Client</h3>
-            <p data-i18n="s1_body">Run standalone <code>NextPad.exe</code> on Windows 10/11 (x64) and install <code>NextPad.apk</code> on any Android 9+ smartphone or tablet.</p>
+            <h3 data-i18n="s1_title">Run Host &amp; Install APK</h3>
+            <p data-i18n="s1_body">Launch standalone <code>NextPad.exe</code> on Windows 10/11 (x64) — it automatically checks &amp; sets up IddCx — and install <code>NextPad.apk</code> on Android 9+.</p>
           </div>
-          <div class="step-card">
+          <div class="step-card glass-surface reveal">
             <div class="step-num">02</div>
-            <h3 data-i18n="s2_title">Plug In USB Cable</h3>
-            <p data-i18n="s2_body">Enable USB Debugging once on Android, connect your USB data cable, and click <strong>Scan USB / ADB</strong> on Windows — or connect over local Wi-Fi.</p>
+            <h3 data-i18n="s2_title">Connect USB Cable</h3>
+            <p data-i18n="s2_body">Enable USB Debugging once on Android, plug in a USB data cable, and click <strong>Scan USB / ADB</strong> — or connect over local Wi-Fi.</p>
           </div>
-          <div class="step-card">
+          <div class="step-card glass-surface reveal">
             <div class="step-num">03</div>
-            <h3 data-i18n="s3_title">Pair Once &amp; Create</h3>
-            <p data-i18n="s3_body">Enter the 6-digit Pairing PIN on Android. Draw, annotate lectures, control shortcuts, or extend your workspace offline anytime.</p>
+            <h3 data-i18n="s3_title">Pair Once &amp; Extend</h3>
+            <p data-i18n="s3_body">Enter the 6-digit Pairing PIN once. Tap <strong>2nd Monitor</strong>, draw with Windows Ink, annotate live, or minimize to background anytime.</p>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Architecture Section -->
-    <section class="section" id="architecture">
+    <!-- Live GitHub Update History / Releases -->
+    <section class="section section-alt" id="releases">
       <div class="container">
-        <div class="section-header">
-          <span class="section-tag" data-i18n="arch_tag">SYSTEM ARCHITECTURE</span>
-          <h2 data-i18n="arch_title">Modular Cross-Platform Engineering</h2>
-          <p data-i18n="arch_desc">Designed around a compact binary wire protocol (<code>NPAD v1</code>) with automated xUnit &amp; JUnit verification.</p>
+        <div class="section-header reveal">
+          <span class="section-tag" data-i18n="rel_tag">LIVE UPDATE HISTORY</span>
+          <h2 data-i18n="rel_title">Continuous Releases, Built Directly Into the App</h2>
+          <p data-i18n="rel_desc">Every release published on GitHub is also automatically delivered inside NEXTPAD's built-in updater.</p>
         </div>
 
-        <div class="arch-grid">
-          <div class="arch-card">
-            <div class="arch-badge">Windows Host</div>
-            <h3>C# / .NET 10 WPF</h3>
-            <ul>
-              <li>Self-contained single-file <code>win-x64</code> executable</li>
-              <li>Adaptive multi-monitor screen capture &amp; frame pacing</li>
-              <li>Win32 <code>SendInput</code> + Windows Ink synthetic pen</li>
-              <li>Click-through transparent desktop annotation overlay</li>
-              <li>Automated xUnit test suite (<code>NextPad.Tests</code>)</li>
-            </ul>
-          </div>
-
-          <div class="arch-card">
-            <div class="arch-badge green">Android Client</div>
-            <h3>Kotlin + Jetpack Compose</h3>
-            <ul>
-              <li>Android 9+ (API 28–35) Material 3 responsive UI</li>
-              <li>Native <code>MotionEvent</code> stylus pressure, tilt, hover &amp; eraser</li>
-              <li>Multi-page whiteboard with PNG &amp; PDF export</li>
-              <li>Auto-reconnecting USB / Wi-Fi TCP + UDP discovery</li>
-              <li>Automated JUnit protocol &amp; input tests</li>
-            </ul>
-          </div>
-
-          <div class="arch-card">
-            <div class="arch-badge purple">Protocol &amp; Driver</div>
-            <h3>NPAD v1 + Windows IddCx</h3>
-            <ul>
-              <li>12-byte little-endian framing, strict 16 MiB cap</li>
-              <li>Binary 24B pointer &amp; 36B stylus low-overhead packets</li>
-              <li>HMAC-SHA256 challenge-response offline auth</li>
-              <li>UMDF 2.0 Indirect Display Driver (<code>driver/NextPadIdd</code>)</li>
-              <li>GitHub Actions CI builds EXE &amp; APK on every push</li>
-            </ul>
-          </div>
+        <div class="release-timeline" id="releaseTimeline">
+          <!-- Populated dynamically from GitHub Releases API with instant static fallback -->
+          <article class="release-card glass-surface reveal">
+            <div class="rel-head">
+              <span class="rel-tag">v1.6.0 • LATEST</span>
+              <span class="rel-date">2026-12-14</span>
+            </div>
+            <h3>Premium Redesign, Apple Glass UI &amp; Customize Your UI Studio</h3>
+            <p>Native Windows 11 DWM Acrylic/Mica Glass backdrop, Android frosted glass surfaces &amp; floating pill nav, 6 Accent Colors, Corner Roundness, Layout Density, and bespoke Apple-style controls.</p>
+          </article>
         </div>
       </div>
     </section>
 
-    <!-- Download Section -->
-    <section class="section section-alt" id="download">
+    <!-- Download Center -->
+    <section class="section" id="download">
       <div class="container">
-        <div class="section-header">
+        <div class="section-header reveal">
           <span class="section-tag" data-i18n="dl_tag">DOWNLOADS</span>
           <h2 data-i18n="dl_title">Get NEXTPAD v1.6</h2>
-          <p data-i18n="dl_desc">Direct downloads hosted on GitHub Releases — Redesigned with Apple Glass UI, Customize Your UI Studio, 2nd Monitor Mode, Pro Annotate &amp; Auto-Updates.</p>
+          <p data-i18n="dl_desc">Direct downloads hosted on GitHub Releases — always pointing to the latest verified release.</p>
         </div>
 
         <div class="download-grid">
-          <div class="download-card">
+          <div class="download-card glass-surface reveal">
             <div class="dl-head">
               <span class="dl-os">🪟 Windows Host</span>
-              <span class="dl-meta">v1.6.0 • x64 • Apple Glass + Custom UI</span>
+              <span class="dl-meta">v1.6.0 • x64 • Self-Contained</span>
             </div>
             <h3>NextPad.exe</h3>
-            <p data-i18n="dl_win_desc">Self-contained single-file executable for Windows 10 (22H2+) and Windows 11 64-bit. Checks GitHub Releases and updates in one click.</p>
+            <p data-i18n="dl_win_desc">Single-file Windows 10/11 64-bit executable with System Tray mode, automatic IddCx virtual display setup, native cursor rendering, Apple Glass UI, and 1-click GitHub auto-updates.</p>
             <a class="btn btn-primary btn-full" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.exe" data-i18n="dl_exe">Download Windows (.exe)</a>
           </div>
 
-          <div class="download-card">
+          <div class="download-card glass-surface reveal">
             <div class="dl-head">
               <span class="dl-os">🤖 Android Client</span>
-              <span class="dl-meta">v1.6.0 • API 28+ • Apple Glass + Custom UI</span>
+              <span class="dl-meta">v1.6.0 • Android 9–15 (API 28+)</span>
             </div>
             <h3>NextPad.apk</h3>
-            <p data-i18n="dl_and_desc">Compatible with Android 9–15 phones &amp; tablets. Includes in-app GitHub update checker, direct APK installer, and offline Update History.</p>
-            <a class="btn btn-secondary btn-full" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.apk" data-i18n="dl_apk">Download Android (.apk)</a>
+            <p data-i18n="dl_and_desc">Kotlin + Jetpack Compose APK with Second Monitor mode, Full Display, Auto-Hide Pro Annotate Studio, Foreground Background Service, Apple Glass UI, and in-app GitHub updates.</p>
+            <a class="btn btn-glass btn-full" href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest/download/NextPad.apk" data-i18n="dl_apk">Download Android (.apk)</a>
           </div>
         </div>
 
-        <div class="code-box">
+        <div class="code-box glass-surface reveal">
           <div class="code-box-head">
             <span data-i18n="build_source">Build both EXE &amp; APK from source</span>
-            <a href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest" target="_blank" rel="noopener" data-i18n="all_releases">View GitHub Release →</a>
+            <div class="code-actions">
+              <button type="button" class="copy-btn" id="copyCmdBtn">Copy</button>
+              <a href="https://github.com/AbdalrahmanOthman01/NextPad/releases/latest" target="_blank" rel="noopener" data-i18n="all_releases">GitHub Releases →</a>
+            </div>
           </div>
-          <pre><code>git clone https://github.com/AbdalrahmanOthman01/NextPad.git
+          <pre><code id="buildCmd">git clone https://github.com/AbdalrahmanOthman01/NextPad.git
 cd NextPad
 .\scripts\build-all.ps1</code></pre>
         </div>
@@ -352,23 +450,23 @@ cd NextPad
     </section>
 
     <!-- About Us / Developers Section -->
-    <section class="section" id="about">
+    <section class="section section-alt" id="about">
       <div class="container">
-        <div class="section-header">
+        <div class="section-header reveal">
           <span class="section-tag" data-i18n="about_tag">ABOUT US &amp; DEVELOPERS</span>
-          <h2 data-i18n="about_title">Built Together Through Human + AI Engineering</h2>
-          <p data-i18n="about_desc">NEXTPAD was created collaboratively by Abdalrahman Othman and Antigravity — combining human product vision and systems requirements with autonomous full-stack engineering.</p>
+          <h2 data-i18n="about_title">Engineered Together by Human Vision &amp; AI</h2>
+          <p data-i18n="about_desc">NEXTPAD was crafted collaboratively by Abdalrahman Othman and Antigravity — uniting real-world product direction and stress-testing with full-stack cross-platform engineering.</p>
         </div>
 
         <div class="team-grid">
-          <article class="dev-card">
+          <article class="dev-card glass-surface reveal">
             <div class="dev-avatar human">AO</div>
             <div class="dev-info">
               <div class="dev-role-pill" data-i18n="dev1_role">Creator &amp; Lead Engineer</div>
               <h3>Abdalrahman Othman</h3>
               <p class="dev-handle">@AbdalrahmanOthman01</p>
               <p class="dev-bio" data-i18n="dev1_bio">
-                Conceived NEXTPAD's vision, authored the NEXTPAD v1.0 Software Requirements Specification (SRS), guided product scope, platform architecture decisions, Arabic/English localization standards, and release direction.
+                Conceived NEXTPAD, authored the v1.0 SRS, directed every feature iteration (Second Monitor, Auto IddCx, Pro Annotate, Background Mode, Apple Glass UI), and stress-tested real stylus drawing for 2+ hours continuously.
               </p>
               <div class="dev-links">
                 <a href="https://github.com/AbdalrahmanOthman01" target="_blank" rel="noopener">GitHub Profile →</a>
@@ -376,25 +474,25 @@ cd NextPad
             </div>
           </article>
 
-          <article class="dev-card">
+          <article class="dev-card glass-surface reveal">
             <div class="dev-avatar ai">AG</div>
             <div class="dev-info">
               <div class="dev-role-pill ai-pill" data-i18n="dev2_role">AI Co-Architect &amp; Software Engineer</div>
               <h3>Antigravity</h3>
               <p class="dev-handle">Google DeepMind Agentic AI Assistant</p>
               <p class="dev-bio" data-i18n="dev2_bio">
-                Partnered directly with Abdalrahman to design and implement the NPAD v1 binary wire protocol, .NET 10 WPF Windows Host, Kotlin/Jetpack Compose Android Client, UMDF 2.0 IddCx virtual display driver module, unit test suites, CI/CD, and this website.
+                Partnered with Abdalrahman across every layer — NPAD v1 binary protocol, .NET 10 WPF Host, Kotlin/Compose Android Client, IddCx virtual display integration, Windows DWM Glass &amp; UI Customizer, unit tests, CI/CD, and this website.
               </p>
               <div class="dev-links">
-                <a href="https://github.com/AbdalrahmanOthman01/NextPad" target="_blank" rel="noopener">Explore the Codebase →</a>
+                <a href="https://github.com/AbdalrahmanOthman01/NextPad" target="_blank" rel="noopener">Explore Repository →</a>
               </div>
             </div>
           </article>
         </div>
 
-        <div class="collab-banner">
+        <div class="collab-banner glass-surface reveal">
           <p data-i18n="collab_note">
-            <strong>Our Philosophy:</strong> USB-first, offline-first, honest performance reporting, accessibility &amp; Arabic RTL from day one — engineered openly under the MIT License.
+            <strong>Our Principles:</strong> USB-first, offline-first, honest performance telemetry, native platform integration, and Arabic RTL accessibility — open source under the MIT License.
           </p>
         </div>
       </div>
@@ -406,7 +504,7 @@ cd NextPad
     <div class="container footer-inner">
       <div>
         <div class="brand-name">NEXTPAD</div>
-        <p class="footer-sub" data-i18n="footer_sub">Open-source interactive display, drawing tablet &amp; touchpad for Windows + Android.</p>
+        <p class="footer-sub" data-i18n="footer_sub">Open-source second monitor, drawing tablet, whiteboard &amp; touchpad for Windows + Android.</p>
       </div>
       <div class="footer-links">
         <a href="https://github.com/AbdalrahmanOthman01/NextPad" target="_blank" rel="noopener">Repository</a>
@@ -419,6 +517,7 @@ cd NextPad
     </div>
     <div class="container footer-bottom">
       <span>© 2026 Abdalrahman Othman &amp; Antigravity — NEXTPAD Project</span>
+      <span>Hosted via GitHub Pages</span>
     </div>
   </footer>
 
