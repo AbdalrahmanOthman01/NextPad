@@ -72,6 +72,7 @@ public partial class MainWindow : Window
             _settings,
             SaveSettings,
             _displayService,
+            _iddCxInstaller,
             _captureService,
             _inputService,
             _telemetry,
@@ -500,19 +501,31 @@ public partial class MainWindow : Window
         var vddDev = await Task.Run(IddCxInstallerService.QueryMttVddDevice);
         if (vddDev is not null)
         {
-            if (!vddDev.IsEnabled && _settings.AutoManageVddLifecycle)
+            if (_settings.AutoManageVddLifecycle)
             {
-                AppendLog("[VDD] Virtual Display Driver by MTT is disabled — enabling automatically on startup...");
-                VddSummaryText.Text = "Opening MTT VDD...";
-                var res = await _iddCxInstaller.SetVddEnabledAsync(enable: true);
-                AppendLog($"[VDD] {res.Message}");
-                if (res.Succeeded)
+                var shouldBeEnabled = _settings.DisplayMode.Equals("extended", StringComparison.OrdinalIgnoreCase);
+                if (shouldBeEnabled && !vddDev.IsEnabled)
                 {
-                    await Task.Delay(700);
+                    AppendLog("[VDD] Startup in 2nd Screen mode — starting Virtual Display Driver by MTT...");
+                    VddSummaryText.Text = "Opening MTT VDD...";
+                    var res = await _iddCxInstaller.SetVddEnabledAsync(enable: true);
+                    AppendLog($"[VDD] {res.Message}");
+                    if (res.Succeeded) await Task.Delay(800);
+                    RefreshDriverStatus();
+                    RefreshMonitors();
+                    return;
                 }
-                RefreshDriverStatus();
-                RefreshMonitors();
-                return;
+                if (!shouldBeEnabled && vddDev.IsEnabled)
+                {
+                    AppendLog("[VDD] Startup in Mirror mode — closing Virtual Display Driver by MTT...");
+                    VddSummaryText.Text = "Closing MTT VDD...";
+                    var res = await _iddCxInstaller.SetVddEnabledAsync(enable: false);
+                    AppendLog($"[VDD] {res.Message}");
+                    if (res.Succeeded) await Task.Delay(500);
+                    RefreshDriverStatus();
+                    RefreshMonitors();
+                    return;
+                }
             }
 
             AppendLog($"[VDD] Virtual Display Driver by MTT detected ({vddDev.Status}).");
@@ -825,6 +838,7 @@ public partial class MainWindow : Window
         {
             _isInitializing = true;
             SelectComboByTag(DisplayModeCombo, mode);
+            RefreshDriverStatus();
             RefreshMonitors();
             if (monitorIndex >= 0 && monitorIndex < MonitorCombo.Items.Count)
                 MonitorCombo.SelectedIndex = monitorIndex;
@@ -835,14 +849,28 @@ public partial class MainWindow : Window
 
     private async Task EnableSecondMonitorAsync()
     {
-        var vddStatus = _displayService.CheckVirtualDisplayDriver();
-        var monitors = _displayService.EnumerateMonitors();
-
-        if (!vddStatus.DriverInstalled && monitors.Count <= 1)
+        var vddDev = await Task.Run(IddCxInstallerService.QueryMttVddDevice);
+        if (vddDev is not null && !vddDev.IsEnabled && _settings.AutoManageVddLifecycle)
         {
-            AppendLog("[SecondMonitor] No secondary/virtual monitor detected — installing IddCx Virtual Display Driver...");
-            await RunIddCxInstallAsync();
-            await Task.Delay(800);
+            AppendLog("[SecondMonitor] Starting Virtual Display Driver by MTT...");
+            VddSummaryText.Text = "Opening MTT VDD...";
+            var res = await _iddCxInstaller.SetVddEnabledAsync(enable: true);
+            AppendLog($"[VDD] {res.Message}");
+            if (res.Succeeded)
+            {
+                await Task.Delay(900);
+            }
+        }
+        else if (vddDev is null)
+        {
+            var vddStatus = _displayService.CheckVirtualDisplayDriver();
+            var monitors = _displayService.EnumerateMonitors();
+            if (!vddStatus.DriverInstalled && monitors.Count <= 1)
+            {
+                AppendLog("[SecondMonitor] No secondary/virtual monitor detected — installing IddCx Virtual Display Driver...");
+                await RunIddCxInstallAsync();
+                await Task.Delay(800);
+            }
         }
 
         _displayService.ApplyExtendedDesktopTopology();
@@ -855,6 +883,7 @@ public partial class MainWindow : Window
             _settings.DisplayMode = "extended";
             _settings.SelectedMonitorIndex = secIdx >= 0 ? secIdx : 0;
             SelectComboByTag(DisplayModeCombo, "extended");
+            RefreshDriverStatus();
             RefreshMonitors();
             if (_settings.SelectedMonitorIndex < MonitorCombo.Items.Count)
                 MonitorCombo.SelectedIndex = _settings.SelectedMonitorIndex;
@@ -867,6 +896,52 @@ public partial class MainWindow : Window
         AppendLog(secIdx >= 0
             ? $"[SecondMonitor] Extended Desktop active — streaming Monitor #{secIdx + 1} (all touch, stylus, ink & annotate tools mapped to 2nd monitor)."
             : "[SecondMonitor] Extended topology applied. If only 1 monitor appears, approve the IddCx install prompt or enable Display 2 in Windows Display Settings.");
+    }
+
+    private async Task EnableMirrorModeAsync()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            _isInitializing = true;
+            _settings.DisplayMode = "mirror";
+            _settings.SelectedMonitorIndex = 0;
+            SelectComboByTag(DisplayModeCombo, "mirror");
+            if (MonitorCombo.Items.Count > 0)
+                MonitorCombo.SelectedIndex = 0;
+            _isInitializing = false;
+            SaveSettings();
+            SyncOverlayToActiveMonitor();
+        });
+
+        if (_settings.AutoManageVddLifecycle)
+        {
+            var vddDev = await Task.Run(IddCxInstallerService.QueryMttVddDevice);
+            if (vddDev is not null && vddDev.IsEnabled)
+            {
+                AppendLog("[Mirror] Switching to Mirror mode — closing Virtual Display Driver by MTT...");
+                VddSummaryText.Text = "Closing MTT VDD...";
+                var res = await _iddCxInstaller.SetVddEnabledAsync(enable: false);
+                AppendLog($"[VDD] {res.Message}");
+                if (res.Succeeded)
+                {
+                    await Task.Delay(500);
+                }
+            }
+        }
+
+        Dispatcher.Invoke(() =>
+        {
+            _isInitializing = true;
+            RefreshDriverStatus();
+            RefreshMonitors();
+            if (MonitorCombo.Items.Count > 0)
+                MonitorCombo.SelectedIndex = 0;
+            _isInitializing = false;
+            SyncOverlayToActiveMonitor();
+        });
+
+        await _transportServer.NotifyMonitorsUpdatedAsync();
+        AppendLog("[Mirror] Screen Mirroring active (Primary monitor) — virtual display closed.");
     }
 
     private async void EnableSecondMonitorBtn_Click(object sender, RoutedEventArgs e)
@@ -997,9 +1072,15 @@ public partial class MainWindow : Window
         if (_isInitializing) return;
         if (DisplayModeCombo.SelectedItem is ComboBoxItem modeItem && modeItem.Tag is string mode)
         {
+            var prevMode = _settings.DisplayMode;
             _settings.DisplayMode = mode;
-            if (mode.Equals("extended", StringComparison.OrdinalIgnoreCase))
-                _ = EnableSecondMonitorAsync();
+            if (!string.Equals(prevMode, mode, StringComparison.OrdinalIgnoreCase))
+            {
+                if (mode.Equals("extended", StringComparison.OrdinalIgnoreCase))
+                    _ = EnableSecondMonitorAsync();
+                else if (mode.Equals("mirror", StringComparison.OrdinalIgnoreCase))
+                    _ = EnableMirrorModeAsync();
+            }
         }
 
         if (FpsCombo.SelectedItem is ComboBoxItem fpsItem && int.TryParse(fpsItem.Tag?.ToString(), out var fps))

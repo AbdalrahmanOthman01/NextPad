@@ -139,6 +139,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.7.3",
+            Version: "1.7.3",
+            Title: "NEXTPAD v1.7.3 — Smart Mode-Linked Virtual Display (Starts in 2nd Screen, Closes in Mirror)",
+            ReleaseNotes: "- Virtual Display Driver by MTT now starts automatically whenever you switch to 2nd Screen (Extended) mode from either Windows or Android\n- Switching back to Mirror mode (or exiting NEXTPAD) automatically closes the MTT Virtual Display Adapter so no ghost second monitor remains\n- Synchronized Windows EXE & Android APK at v1.7.3",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 19, 30, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.7.3",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.3/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.3/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.7.2",
             Version: "1.7.2",
             Title: "NEXTPAD v1.7.2 — Synchronized Versions & Bulletproof Self-Updater",

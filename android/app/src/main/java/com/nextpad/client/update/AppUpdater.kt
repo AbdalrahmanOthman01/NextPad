@@ -127,6 +127,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.7.3",
+            version = "1.7.3",
+            title = "NEXTPAD v1.7.3 — Smart Mode-Linked Virtual Display",
+            releaseNotes = "• Switching to 2nd Screen mode automatically starts the MTT Virtual Display Adapter on Windows\n• Switching to Mirror mode (or exiting NEXTPAD) automatically closes the virtual display adapter cleanly",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.7.3",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.7.3/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.7.2",
             version = "1.7.2",
             title = "NEXTPAD v1.7.2 — Synchronized Versions & Reliable In-App Updater",

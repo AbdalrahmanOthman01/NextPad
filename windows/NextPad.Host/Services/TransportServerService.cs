@@ -24,6 +24,7 @@ public sealed class TransportServerService : IDisposable
     private readonly AppSettings _settings;
     private readonly Action _saveSettings;
     private readonly VirtualDisplayService _displayService;
+    private readonly IddCxInstallerService _iddCxInstaller;
     private readonly ScreenCaptureService _captureService;
     private readonly InputInjectionService _inputService;
     private readonly TelemetryTracker _telemetry;
@@ -54,6 +55,7 @@ public sealed class TransportServerService : IDisposable
         AppSettings settings,
         Action saveSettings,
         VirtualDisplayService displayService,
+        IddCxInstallerService iddCxInstaller,
         ScreenCaptureService captureService,
         InputInjectionService inputService,
         TelemetryTracker telemetry,
@@ -62,6 +64,7 @@ public sealed class TransportServerService : IDisposable
         _settings = settings;
         _saveSettings = saveSettings;
         _displayService = displayService;
+        _iddCxInstaller = iddCxInstaller;
         _captureService = captureService;
         _inputService = inputService;
         _telemetry = telemetry;
@@ -271,6 +274,19 @@ public sealed class TransportServerService : IDisposable
                         {
                             if (cfg.Mode.Equals("extended", StringComparison.OrdinalIgnoreCase))
                             {
+                                if (_settings.AutoManageVddLifecycle)
+                                {
+                                    var vddBefore = IddCxInstallerService.QueryMttVddDevice();
+                                    if (vddBefore is not null && !vddBefore.IsEnabled)
+                                    {
+                                        _log("[VDD] Starting MTT Virtual Display Adapter for 2nd Screen mode...");
+                                        var res = await _iddCxInstaller.SetVddEnabledAsync(enable: true, sessionCts.Token).ConfigureAwait(false);
+                                        if (res.Succeeded)
+                                        {
+                                            await Task.Delay(900, sessionCts.Token).ConfigureAwait(false);
+                                        }
+                                    }
+                                }
                                 _displayService.ApplyExtendedDesktopTopology();
                                 await Task.Delay(350, sessionCts.Token).ConfigureAwait(false);
                                 var secIdx = _displayService.FindBestSecondaryMonitorIndex();
@@ -279,6 +295,21 @@ public sealed class TransportServerService : IDisposable
                             else
                             {
                                 _settings.SelectedMonitorIndex = Math.Max(0, cfg.MonitorIndex);
+                                _settings.DisplayMode = cfg.Mode;
+                                if (_settings.AutoManageVddLifecycle && cfg.Mode.Equals("mirror", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    var vddBefore = IddCxInstallerService.QueryMttVddDevice();
+                                    if (vddBefore is not null && vddBefore.IsEnabled)
+                                    {
+                                        _log("[VDD] Closing MTT Virtual Display Adapter for Mirror mode...");
+                                        var res = await _iddCxInstaller.SetVddEnabledAsync(enable: false, sessionCts.Token).ConfigureAwait(false);
+                                        if (res.Succeeded)
+                                        {
+                                            await Task.Delay(500, sessionCts.Token).ConfigureAwait(false);
+                                            _settings.SelectedMonitorIndex = 0;
+                                        }
+                                    }
+                                }
                             }
                             _settings.TargetFps = Math.Clamp(cfg.TargetFps, 15, 144);
                             _settings.MaxStreamWidth = Math.Clamp(cfg.TargetWidth, 640, 3840);
