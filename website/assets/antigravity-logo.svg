@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="agBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <linearGradient id="agGrad" x1="20" y1="104" x2="108" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="50%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="agSpark" x1="64" y1="18" x2="64" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#agBg)"/>
+  <!-- Levitating Antigravity A-Prism -->
+  <path d="M64 26 L98 96 C99.5 99 97.3 102 94 102 L80.5 102 C78.5 102 76.7 100.8 75.8 99 L64 73.5 L52.2 99 C51.3 100.8 49.5 102 47.5 102 L34 102 C30.7 102 28.5 99 30 96 L64 26 Z" fill="url(#agGrad)"/>
+  <!-- Floating Orbit Arc -->
+  <path d="M36 79 C50 67, 78 67, 92 79" stroke="url(#agSpark)" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Apex Star Spark -->
+  <circle cx="64" cy="21" r="5" fill="#93C5FD"/>
+</svg>
