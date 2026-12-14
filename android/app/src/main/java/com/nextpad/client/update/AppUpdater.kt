@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.6.0",
+            version = "1.6.0",
+            title = "NEXTPAD v1.6.0 — Apple Glass UI & Customize Your UI Studio",
+            releaseNotes = "• Premium UI redesign across Windows & Android with floating glass navigation and bespoke controls\n• Customize Your UI Studio: Apple Glass / Classic / Elevated, 6 Accent Colors, Corner Roundness & Layout Density",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.6.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.6.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.5.0",
             version = "1.5.0",
             title = "NEXTPAD v1.5.0 — True Second Monitor + All Features",

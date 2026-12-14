@@ -46,7 +46,7 @@ const i18n = {
     arch_title: "Modular Cross-Platform Engineering",
     arch_desc: "Designed around a compact binary wire protocol (NPAD v1) with automated xUnit & JUnit verification.",
     dl_tag: "DOWNLOADS",
-    dl_title: "Get NEXTPAD v1.5",
+    dl_title: "Get NEXTPAD v1.6",
     dl_desc: "Direct downloads hosted on GitHub Releases — with built-in in-app auto-updates & Update History.",
     dl_win_desc: "Self-contained single-file executable for Windows 10 (22H2+) and Windows 11 64-bit. Checks GitHub Releases and updates in one click.",
     dl_and_desc: "Compatible with Android 9–15 phones & tablets. Includes in-app GitHub update checker, direct APK installer, and offline Update History.",
@@ -109,7 +109,7 @@ const i18n = {
     arch_title: "هندسة برمجية معيارية متعددة المنصات",
     arch_desc: "مصمم حول بروتوكول ثنائي سريع (NPAD v1) مع اختبارات آلية على ويندوز وأندرويد.",
     dl_tag: "التحميل",
-    dl_title: "احصل على NEXTPAD v1.5",
+    dl_title: "احصل على NEXTPAD v1.6",
     dl_desc: "تحميل مباشر من إصدارات GitHub — مع التحديث التلقائي داخل التطبيق وسجل التحديثات.",
     dl_win_desc: "ملف تنفيذي مستقل لنظام ويندوز 10 و 11 (64-bit) مع تحقق وتحديث مباشر بضغطة زر من GitHub.",
     dl_and_desc: "متوافق مع أندرويد 9–15 للهواتف والأجهزة اللوحية، ويشمل التحديث المباشر من داخل التطبيق وسجل التحديثات دون إنترنت.",
@@ -132,8 +132,16 @@ const themeToggle = document.getElementById("themeToggle");
 const themeIcon = document.getElementById("themeIcon");
 const langToggle = document.getElementById("langToggle");
 const langLabel = document.getElementById("langLabel");
+const glassToggle = document.getElementById("glassToggle");
+const glassLabel = document.getElementById("glassLabel");
 const menuToggle = document.getElementById("menuToggle");
 const navLinks = document.getElementById("navLinks");
+
+function applyUiStyle(ui) {
+  html.setAttribute("data-ui", ui);
+  if (glassLabel) glassLabel.textContent = ui === "glass" ? "✨ Glass" : "◻️ Classic";
+  localStorage.setItem("nextpad_web_ui", ui);
+}
 
 function applyTheme(theme) {
   html.setAttribute("data-theme", theme);
@@ -157,8 +165,17 @@ function applyLanguage(lang) {
 
 const savedTheme = localStorage.getItem("nextpad_web_theme") || "dark";
 const savedLang = localStorage.getItem("nextpad_web_lang") || "en";
+const savedUi = localStorage.getItem("nextpad_web_ui") || "glass";
 applyTheme(savedTheme);
 applyLanguage(savedLang);
+applyUiStyle(savedUi);
+
+if (glassToggle) {
+  glassToggle.addEventListener("click", () => {
+    const next = html.getAttribute("data-ui") === "glass" ? "classic" : "glass";
+    applyUiStyle(next);
+  });
+}
 
 themeToggle.addEventListener("click", () => {
   const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";

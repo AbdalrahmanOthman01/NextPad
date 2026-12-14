@@ -12,24 +12,43 @@
     <Window.Resources>
         <Style x:Key="NavButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="14,10"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="FontSize" Value="14"/>
-            <Setter Property="Margin" Value="8,2"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Margin" Value="10,2"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavActiveButtonStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
+                                CornerRadius="{DynamicResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                        </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -45,12 +64,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -64,13 +86,19 @@
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="14,8"/>
+            <Setter Property="FontWeight" Value="Medium"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -80,9 +108,31 @@
             <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="18"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="{DynamicResource CardPadding}"/>
             <Setter Property="Margin" Value="0,0,0,14"/>
+        </Style>
+
+        <Style x:Key="SwatchButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Circle" CornerRadius="16" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Circle" Property="Opacity" Value="0.88"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
@@ -161,8 +211,11 @@
                                 <TextBlock x:Name="HostEndpointsText" Text="USB Tunnel: 127.0.0.1:47620  |  Local Wi-Fi: Detecting..." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" FlowDirection="LeftToRight"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <Button x:Name="RegeneratePinBtn" Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Click="RegeneratePinBtn_Click" Margin="0,0,0,8"/>
-                                <Button x:Name="ScanUsbBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Scan USB / ADB" Click="ScanUsbBtn_Click"/>
+                                <Button x:Name="HomeSecondMonitorBtn" Style="{StaticResource PrimaryButtonStyle}" Content="🖥️ Enable 2nd Monitor" Click="EnableSecondMonitorBtn_Click" Margin="0,0,0,8"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="RegeneratePinBtn" Style="{StaticResource SecondaryButtonStyle}" Content="New PIN" Click="RegeneratePinBtn_Click" Margin="0,0,8,0"/>
+                                    <Button x:Name="ScanUsbBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Scan USB / ADB" Click="ScanUsbBtn_Click"/>
+                                </StackPanel>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -433,17 +486,74 @@
             <ScrollViewer x:Name="PanelSettings" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
                     <TextBlock x:Name="SettingsHeaderText" Text="Settings" FontSize="24" FontWeight="Bold" Margin="0,0,0,16"/>
+
+                    <!-- Customize Your UI Studio Card (Apple Glass + Accents + Corners + Density) -->
+                    <Border Style="{StaticResource CardStyle}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="CustomizeUiTitle" Text="Customize Your UI" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock Text="Personalize glass vibrancy, accent color, roundness, and spacing — applies live." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,4" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ActiveStyleBadge" Text="Apple Glass" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                </Border>
+                            </DockPanel>
+
+                            <UniformGrid Columns="2" Margin="0,0,0,14">
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock x:Name="UiStyleLabel" Text="Interface Style" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="UiStyleCombo" SelectionChanged="UiCustomizationChanged">
+                                        <ComboBoxItem Content="✨ Apple Glass (Translucent)" Tag="AppleGlass"/>
+                                        <ComboBoxItem Content="◻️ Classic Crisp" Tag="Classic"/>
+                                        <ComboBoxItem Content="💎 Studio Elevated" Tag="Elevated"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock x:Name="ThemeLabel" Text="Appearance Theme" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="ThemeCombo" SelectionChanged="ThemeCombo_SelectionChanged">
+                                        <ComboBoxItem Content="System" Tag="System"/>
+                                        <ComboBoxItem Content="Light" Tag="Light"/>
+                                        <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </UniformGrid>
+
+                            <TextBlock x:Name="AccentColorLabel" Text="Accent Color" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                                <Button x:Name="SwatchBlue" Style="{StaticResource SwatchButtonStyle}" Background="#3B82F6" Tag="CobaltBlue" ToolTip="Cobalt Blue" Click="AccentSwatch_Click"/>
+                                <Button x:Name="SwatchIndigo" Style="{StaticResource SwatchButtonStyle}" Background="#6366F1" Tag="AppleIndigo" ToolTip="Apple Indigo" Click="AccentSwatch_Click"/>
+                                <Button x:Name="SwatchEmerald" Style="{StaticResource SwatchButtonStyle}" Background="#10B981" Tag="EmeraldMint" ToolTip="Emerald Mint" Click="AccentSwatch_Click"/>
+                                <Button x:Name="SwatchRose" Style="{StaticResource SwatchButtonStyle}" Background="#F43F5E" Tag="RoseCoral" ToolTip="Rose Coral" Click="AccentSwatch_Click"/>
+                                <Button x:Name="SwatchAmber" Style="{StaticResource SwatchButtonStyle}" Background="#F59E0B" Tag="AmberGold" ToolTip="Amber Gold" Click="AccentSwatch_Click"/>
+                                <Button x:Name="SwatchViolet" Style="{StaticResource SwatchButtonStyle}" Background="#A855F7" Tag="VioletOrchid" ToolTip="Violet Orchid" Click="AccentSwatch_Click"/>
+                            </StackPanel>
+
+                            <UniformGrid Columns="2">
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock x:Name="CornerStyleLabel" Text="Corner Roundness" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="CornerStyleCombo" SelectionChanged="UiCustomizationChanged">
+                                        <ComboBoxItem Content="Sharp (8px)" Tag="Sharp"/>
+                                        <ComboBoxItem Content="Balanced (15px)" Tag="Balanced"/>
+                                        <ComboBoxItem Content="Apple Pill (22px)" Tag="Pill"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Margin="10,0,0,0">
+                                    <TextBlock x:Name="DensityLabel" Text="Layout Density" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <ComboBox x:Name="DensityCombo" SelectionChanged="UiCustomizationChanged">
+                                        <ComboBoxItem Content="Compact" Tag="Compact"/>
+                                        <ComboBoxItem Content="Comfortable" Tag="Comfortable"/>
+                                        <ComboBoxItem Content="Spacious" Tag="Spacious"/>
+                                    </ComboBox>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock x:Name="LanguageLabel" Text="Language" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                             <ComboBox x:Name="LanguageCombo" Margin="0,0,0,16" SelectionChanged="LanguageCombo_SelectionChanged"/>
-
-                            <TextBlock x:Name="ThemeLabel" Text="Appearance Theme" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                            <ComboBox x:Name="ThemeCombo" Margin="0,0,0,16" SelectionChanged="ThemeCombo_SelectionChanged">
-                                <ComboBoxItem Content="System" Tag="System"/>
-                                <ComboBoxItem Content="Light" Tag="Light"/>
-                                <ComboBoxItem Content="Dark" Tag="Dark"/>
-                            </ComboBox>
 
                             <TextBlock x:Name="TransportModeLabel" Text="Connection Transport" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,6"/>
                             <ComboBox x:Name="TransportModeCombo" Margin="0,0,0,16" SelectionChanged="TransportModeCombo_SelectionChanged">

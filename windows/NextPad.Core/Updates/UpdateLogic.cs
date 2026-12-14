@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.6.0",
+            Version: "1.6.0",
+            Title: "NEXTPAD v1.6.0 — Premium UI Redesign, Apple Glass UI & UI Customizer",
+            ReleaseNotes: "- Full commercial-grade visual redesign across Windows & Android with custom Apple-style pill toggle switches, active sidebar pills, modern ComboBox/TextBox/ListBox controls, and floating glass navigation\n- New 'Customize Your UI' Studio on both platforms: choose Apple Glass (Windows 11 DWM Acrylic/Mica + frosted glass cards), Classic Crisp, or Studio Elevated, plus 6 Accent Colors, 3 Corner Radius presets, and 3 Layout Densities\n- Preserves 100% of existing features (Second Monitor, Stylus/Ink, Pro Annotate, Background Mode, Visible Cursor, Auto-Updater)",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 16, 15, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.6.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.5.0",
             Version: "1.5.0",
             Title: "NEXTPAD v1.5.0 — True Second Monitor Mode with All Features Active",

@@ -8,6 +8,25 @@ import java.util.UUID
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class TransportMode { AUTO, USB_ONLY, WIFI_ONLY }
+enum class UiStyle { CLASSIC, APPLE_GLASS, ELEVATED }
+enum class UiAccent(val darkColor: Long, val lightColor: Long, val label: String) {
+    COBALT_BLUE(0xFF3B82F6, 0xFF2563EB, "Blue"),
+    APPLE_INDIGO(0xFF6366F1, 0xFF4F46E5, "Indigo"),
+    EMERALD_MINT(0xFF10B981, 0xFF059669, "Emerald"),
+    ROSE_CORAL(0xFFF43F5E, 0xFFE11D48, "Rose"),
+    AMBER_GOLD(0xFFF59E0B, 0xFFD97706, "Amber"),
+    VIOLET_ORCHID(0xFFA855F7, 0xFF9333EA, "Violet")
+}
+enum class UiCorner(val dp: Int, val label: String) {
+    SHARP(10, "Sharp"),
+    BALANCED(18, "Balanced"),
+    PILL(26, "Apple Pill")
+}
+enum class UiDensity(val padDp: Int, val label: String) {
+    COMPACT(12, "Compact"),
+    COMFORTABLE(16, "Comfortable"),
+    SPACIOUS(20, "Spacious")
+}
 
 data class DeckButton(
     val id: String = UUID.randomUUID().toString().take(8),
@@ -38,6 +57,10 @@ data class DiscoveredHost(
 data class ClientSettings(
     val languageCode: String = "en",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val uiStyle: UiStyle = UiStyle.APPLE_GLASS,
+    val uiAccent: UiAccent = UiAccent.COBALT_BLUE,
+    val uiCorner: UiCorner = UiCorner.BALANCED,
+    val uiDensity: UiDensity = UiDensity.COMFORTABLE,
     val transportMode: TransportMode = TransportMode.AUTO,
     val lastHostIp: String = "192.168.1.100",
     val port: Int = 47620,
@@ -66,6 +89,14 @@ class SettingsRepository(context: Context) {
             languageCode = prefs.getString("languageCode", "en") ?: "en",
             themeMode = runCatching { ThemeMode.valueOf(prefs.getString("themeMode", "SYSTEM")!!) }
                 .getOrDefault(ThemeMode.SYSTEM),
+            uiStyle = runCatching { UiStyle.valueOf(prefs.getString("uiStyle", "APPLE_GLASS")!!) }
+                .getOrDefault(UiStyle.APPLE_GLASS),
+            uiAccent = runCatching { UiAccent.valueOf(prefs.getString("uiAccent", "COBALT_BLUE")!!) }
+                .getOrDefault(UiAccent.COBALT_BLUE),
+            uiCorner = runCatching { UiCorner.valueOf(prefs.getString("uiCorner", "BALANCED")!!) }
+                .getOrDefault(UiCorner.BALANCED),
+            uiDensity = runCatching { UiDensity.valueOf(prefs.getString("uiDensity", "COMFORTABLE")!!) }
+                .getOrDefault(UiDensity.COMFORTABLE),
             transportMode = runCatching { TransportMode.valueOf(prefs.getString("transportMode", "AUTO")!!) }
                 .getOrDefault(TransportMode.AUTO),
             lastHostIp = prefs.getString("lastHostIp", "192.168.1.100") ?: "192.168.1.100",
@@ -87,6 +118,10 @@ class SettingsRepository(context: Context) {
         prefs.edit()
             .putString("languageCode", s.languageCode)
             .putString("themeMode", s.themeMode.name)
+            .putString("uiStyle", s.uiStyle.name)
+            .putString("uiAccent", s.uiAccent.name)
+            .putString("uiCorner", s.uiCorner.name)
+            .putString("uiDensity", s.uiDensity.name)
             .putString("transportMode", s.transportMode.name)
             .putString("lastHostIp", s.lastHostIp)
             .putInt("port", s.port)

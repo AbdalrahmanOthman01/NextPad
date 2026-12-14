@@ -83,8 +83,12 @@ public partial class MainWindow : Window
 
         InitializeControlsFromSettings();
         ApplyLocalization();
-        App.ApplyTheme(_settings.Theme);
+        App.ApplyAppearance(_settings, this);
+        UpdateAccentSwatchSelection();
+        SetActiveNavButton("Home");
         InitializeTrayIcon();
+
+        SourceInitialized += (_, _) => App.ApplyAppearance(_settings, this);
 
         _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _uiTimer.Tick += (_, _) => UpdateTelemetryUi();
@@ -252,6 +256,9 @@ public partial class MainWindow : Window
             ?? LocalizationCatalog.SupportedLanguages[0];
 
         SelectComboByTag(ThemeCombo, _settings.Theme.ToString());
+        SelectComboByTag(UiStyleCombo, _settings.UiStyle.ToString());
+        SelectComboByTag(CornerStyleCombo, _settings.CornerStyle.ToString());
+        SelectComboByTag(DensityCombo, _settings.Density.ToString());
         SelectComboByTag(TransportModeCombo, _settings.TransportMode.ToString());
         SelectComboByTag(DisplayModeCombo, _settings.DisplayMode);
         SelectComboByTag(FpsCombo, _settings.TargetFps.ToString());
@@ -334,6 +341,11 @@ public partial class MainWindow : Window
         ImportDeckBtn.Content = T("ImportProfile");
         LanguageLabel.Text = T("Language");
         ThemeLabel.Text = T("Theme");
+        CustomizeUiTitle.Text = T("CustomizeUi");
+        UiStyleLabel.Text = T("UiStyle");
+        AccentColorLabel.Text = T("AccentColor");
+        CornerStyleLabel.Text = T("CornerStyle");
+        DensityLabel.Text = T("LayoutDensity");
         TransportModeLabel.Text = T("TransportMode");
         ClipboardSyncCheck.Content = T("ClipboardSync");
         AutoCheckUpdatesCheck.Content = T("AutoCheckUpdates");
@@ -795,6 +807,19 @@ public partial class MainWindow : Window
         PanelPerformance.Visibility = target == "Performance" ? Visibility.Visible : Visibility.Collapsed;
         PanelSettings.Visibility = target == "Settings" ? Visibility.Visible : Visibility.Collapsed;
         PanelHelp.Visibility = target == "Help" ? Visibility.Visible : Visibility.Collapsed;
+        SetActiveNavButton(target);
+    }
+
+    private void SetActiveNavButton(string activeTag)
+    {
+        var normalStyle = (Style)Resources["NavButtonStyle"];
+        var activeStyle = (Style)Resources["NavActiveButtonStyle"];
+        foreach (var b in new[] { NavHomeBtn, NavDevicesBtn, NavDisplayBtn, NavInputBtn, NavDrawingBtn, NavDeckBtn, NavPerfBtn, NavSettingsBtn, NavHelpBtn })
+        {
+            b.Style = string.Equals(b.Tag?.ToString(), activeTag, StringComparison.OrdinalIgnoreCase)
+                ? activeStyle
+                : normalStyle;
+        }
     }
 
     private void HostToggleButton_Click(object sender, RoutedEventArgs e)
@@ -1041,7 +1066,54 @@ public partial class MainWindow : Window
         {
             _settings.Theme = pref;
             SaveSettings();
-            App.ApplyTheme(pref);
+            App.ApplyAppearance(_settings, this);
+        }
+    }
+
+    private void UiCustomizationChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isInitializing) return;
+        if (UiStyleCombo.SelectedItem is ComboBoxItem styleItem && Enum.TryParse<UiStylePreference>(styleItem.Tag?.ToString(), out var style))
+            _settings.UiStyle = style;
+        if (CornerStyleCombo.SelectedItem is ComboBoxItem cornerItem && Enum.TryParse<UiCornerPreference>(cornerItem.Tag?.ToString(), out var corner))
+            _settings.CornerStyle = corner;
+        if (DensityCombo.SelectedItem is ComboBoxItem densityItem && Enum.TryParse<UiDensityPreference>(densityItem.Tag?.ToString(), out var density))
+            _settings.Density = density;
+
+        SaveSettings();
+        App.ApplyAppearance(_settings, this);
+        UpdateAccentSwatchSelection();
+    }
+
+    private void AccentSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not string tag) return;
+        if (Enum.TryParse<UiAccentPreference>(tag, out var accent))
+        {
+            _settings.Accent = accent;
+            SaveSettings();
+            App.ApplyAppearance(_settings, this);
+            UpdateAccentSwatchSelection();
+        }
+    }
+
+    private void UpdateAccentSwatchSelection()
+    {
+        ActiveStyleBadge.Text = _settings.UiStyle switch
+        {
+            UiStylePreference.AppleGlass => "Apple Glass",
+            UiStylePreference.Elevated => "Studio Elevated",
+            _ => "Classic Crisp"
+        };
+
+        foreach (var swatch in new[] { SwatchBlue, SwatchIndigo, SwatchEmerald, SwatchRose, SwatchAmber, SwatchViolet })
+        {
+            var isSelected = string.Equals(swatch.Tag?.ToString(), _settings.Accent.ToString(), StringComparison.OrdinalIgnoreCase);
+            swatch.Content = isSelected ? "✓" : "";
+            swatch.Foreground = System.Windows.Media.Brushes.White;
+            swatch.FontWeight = FontWeights.Bold;
+            swatch.BorderBrush = isSelected ? System.Windows.Media.Brushes.White : System.Windows.Media.Brushes.Transparent;
+            swatch.BorderThickness = isSelected ? new Thickness(2.5) : new Thickness(0);
         }
     }
 

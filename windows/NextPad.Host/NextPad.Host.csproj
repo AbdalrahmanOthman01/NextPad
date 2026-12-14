@@ -8,7 +8,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>NextPad</AssemblyName>
     <RootNamespace>NextPad.Host</RootNamespace>
-    <Version>1.5.1</Version>
+    <Version>1.6.0</Version>
     <Authors>AbdalrahmanOthman01</Authors>
     <Product>NEXTPAD</Product>
     <Description>USB-connected Interactive Display, Graphics Tablet, and Touchpad Host for Windows</Description>

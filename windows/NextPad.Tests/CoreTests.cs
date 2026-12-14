@@ -281,4 +281,17 @@ public sealed class CoreTests
         Assert.Equal("Enable Second Monitor (Extend)", LocalizationCatalog.Get("en", "EnableSecondMonitor"));
         Assert.NotEqual("EnableSecondMonitor", LocalizationCatalog.Get("ar", "EnableSecondMonitor"));
     }
+
+    [Fact]
+    public void UiCustomization_AppleGlassAccentsCornersAndDensityPersistCleanly()
+    {
+        var defaults = new AppSettings();
+        Assert.Equal(UiStylePreference.AppleGlass, defaults.UiStyle);
+        Assert.Equal(UiAccentPreference.CobaltBlue, defaults.Accent);
+        Assert.Equal(UiCornerPreference.Balanced, defaults.CornerStyle);
+        Assert.Equal(UiDensityPreference.Comfortable, defaults.Density);
+
+        Assert.Equal("Customize Your UI", LocalizationCatalog.Get("en", "CustomizeUi"));
+        Assert.NotEqual("CustomizeUi", LocalizationCatalog.Get("ar", "CustomizeUi"));
+    }
 }

@@ -109,6 +109,10 @@ import com.nextpad.client.model.StringsCatalog
 import com.nextpad.client.model.StrokePoint
 import com.nextpad.client.model.ThemeMode
 import com.nextpad.client.model.TransportMode
+import com.nextpad.client.model.UiAccent
+import com.nextpad.client.model.UiCorner
+import com.nextpad.client.model.UiDensity
+import com.nextpad.client.model.UiStyle
 import com.nextpad.client.protocol.PointerAction
 import com.nextpad.client.protocol.PointerButton
 import com.nextpad.client.protocol.PointerEventPacket
@@ -120,6 +124,9 @@ import com.nextpad.client.transport.ConnectionState
 import com.nextpad.client.transport.NextPadClient
 import com.nextpad.client.transport.NextPadConnectionService
 import com.nextpad.client.transport.NextPadSessionHolder
+import com.nextpad.client.ui.theme.LocalUiStyleConfig
+import com.nextpad.client.ui.theme.NextPadBackdrop
+import com.nextpad.client.ui.theme.NextPadSurfaceCard
 import com.nextpad.client.ui.theme.NextPadTheme
 import com.nextpad.client.update.AppUpdater
 import com.nextpad.client.update.ReleaseHistoryItem
@@ -239,12 +246,37 @@ fun NextPadApp(
         repo.saveSettings(newSettings)
     }
 
-    NextPadTheme(themeMode = settings.themeMode, isRtl = isRtl) {
+    NextPadTheme(
+        themeMode = settings.themeMode,
+        uiStyle = settings.uiStyle,
+        uiAccent = settings.uiAccent,
+        uiCorner = settings.uiCorner,
+        uiDensity = settings.uiDensity,
+        isRtl = isRtl
+    ) {
         val hideChrome = isFullDisplay && selectedTab == NavTab.DISPLAY
-        Scaffold(
-            bottomBar = {
-                if (!hideChrome) {
-                    NavigationBar {
+        val uiCfg = LocalUiStyleConfig.current
+        NextPadBackdrop {
+            Scaffold(
+                containerColor = Color.Transparent,
+                bottomBar = {
+                    if (!hideChrome) {
+                        val navModifier = if (uiCfg.style == UiStyle.APPLE_GLASS) {
+                            Modifier
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                                .clip(RoundedCornerShape(26.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (uiCfg.isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.9f),
+                                    shape = RoundedCornerShape(26.dp)
+                                )
+                        } else {
+                            Modifier
+                        }
+                        NavigationBar(
+                            modifier = navModifier,
+                            containerColor = MaterialTheme.colorScheme.surface
+                        ) {
                     NavigationBarItem(
                         selected = selectedTab == NavTab.CONNECT,
                         onClick = { selectedTab = NavTab.CONNECT },
@@ -288,7 +320,6 @@ fun NextPadApp(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
                     .padding(if (hideChrome) PaddingValues(0.dp) else innerPadding)
             ) {
                 when (selectedTab) {
@@ -477,6 +508,7 @@ fun NextPadApp(
                 }
             )
         }
+        }
     }
 }
 
@@ -508,9 +540,9 @@ private fun ConnectScreen(
         Text("NEXTPAD", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text(tr("offline_badge"), fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
 
-        // Status Card
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Status Card (Apple Glass / Studio Elevated / Classic)
+        NextPadSurfaceCard {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val statusLabel = when (connState) {
                     ConnectionState.CONNECTED -> "${tr("status_connected")} — ${telemetry.hostName}"
                     ConnectionState.CONNECTING -> tr("status_connecting")
@@ -541,8 +573,8 @@ private fun ConnectScreen(
         }
 
         // USB Primary Card
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-            Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NextPadSurfaceCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("USB Primary Transport", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 Text(
                     "Connect via USB cable with USB Debugging enabled. NEXTPAD Windows Host automatically tunnels 127.0.0.1:${settings.port}.",
@@ -561,8 +593,8 @@ private fun ConnectScreen(
 
         // Local Wi-Fi Card
         if (settings.transportMode != TransportMode.USB_ONLY) {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NextPadSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Optional Local Wi-Fi (Offline LAN)", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     OutlinedTextField(
                         value = ipText,
@@ -1780,20 +1812,28 @@ private fun ControlDeckScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(buttons, key = { it.id }) { btn ->
-                Card(
+                val cfg = LocalUiStyleConfig.current
+                val tileColor = Color(btn.colorHex)
+                Surface(
                     modifier = Modifier
-                        .height(104.dp)
+                        .height(108.dp)
                         .clickable { onTrigger(btn) },
-                    colors = CardDefaults.cardColors(containerColor = Color(btn.colorHex))
+                    shape = RoundedCornerShape(cfg.cornerRadius),
+                    color = if (cfg.style == UiStyle.APPLE_GLASS) tileColor.copy(alpha = 0.78f) else tileColor,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        Color.White.copy(alpha = if (cfg.style == UiStyle.APPLE_GLASS) 0.38f else 0.16f)
+                    ),
+                    shadowElevation = if (cfg.style == UiStyle.CLASSIC) 0.dp else 4.dp
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                        modifier = Modifier.fillMaxSize().padding(14.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(btn.icon, fontSize = 24.sp)
                         Column {
                             Text(btn.label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(btn.shortcut, color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp)
+                            Text(btn.shortcut, color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp)
                         }
                     }
                 }
@@ -1849,9 +1889,104 @@ private fun SettingsScreen(
     ) {
         item { Text(tr("nav_settings"), fontSize = 24.sp, fontWeight = FontWeight.Bold) }
 
+        // Customize Your UI Studio Card (Apple Glass + Accents + Corners + Density + Theme)
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NextPadSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("✨ ${tr("customize_ui")}", fontWeight = FontWeight.Bold, fontSize = 17.sp, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            if (settings.uiStyle == UiStyle.APPLE_GLASS) tr("apple_glass") else settings.uiStyle.name,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Text(tr("ui_style"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(UiStyle.entries) { style ->
+                            val label = when (style) {
+                                UiStyle.APPLE_GLASS -> "✨ ${tr("apple_glass")}"
+                                UiStyle.CLASSIC -> "◻️ Classic"
+                                UiStyle.ELEVATED -> "💎 Elevated"
+                            }
+                            FilterChip(
+                                selected = settings.uiStyle == style,
+                                onClick = { onSettingsChange(settings.copy(uiStyle = style)) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text(tr("accent_color"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(UiAccent.entries) { accent ->
+                            val selected = settings.uiAccent == accent
+                            val dotColor = Color(accent.darkColor)
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(dotColor)
+                                    .border(
+                                        if (selected) 3.dp else 1.dp,
+                                        if (selected) Color.White else dotColor.copy(alpha = 0.5f),
+                                        CircleShape
+                                    )
+                                    .clickable { onSettingsChange(settings.copy(uiAccent = accent)) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (selected) {
+                                    Text("✓", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    Text(tr("corner_style"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UiCorner.entries.forEach { corner ->
+                            FilterChip(
+                                selected = settings.uiCorner == corner,
+                                onClick = { onSettingsChange(settings.copy(uiCorner = corner)) },
+                                label = { Text(corner.label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    Text(tr("layout_density"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        UiDensity.entries.forEach { density ->
+                            FilterChip(
+                                selected = settings.uiDensity == density,
+                                onClick = { onSettingsChange(settings.copy(uiDensity = density)) },
+                                label = { Text(density.label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
+                    Text(tr("theme"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { onSettingsChange(settings.copy(themeMode = mode)) },
+                                label = { Text(mode.name) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            NextPadSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("language"), fontWeight = FontWeight.SemiBold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(StringsCatalog.languages) { lang ->
@@ -1867,25 +2002,8 @@ private fun SettingsScreen(
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("theme"), fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { onSettingsChange(settings.copy(themeMode = mode)) },
-                                label = { Text(mode.name) }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NextPadSurfaceCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("transport"), fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TransportMode.entries.forEach { mode ->

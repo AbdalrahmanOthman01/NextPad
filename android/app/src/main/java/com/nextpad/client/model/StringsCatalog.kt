@@ -67,7 +67,13 @@ object StringsCatalog {
             "second_monitor" to "2nd Monitor",
             "mirror_mode" to "Mirror",
             "send_window" to "Send Window →",
-            "open_second_monitor" to "Use as 2nd Monitor (Extended)"
+            "open_second_monitor" to "Use as 2nd Monitor (Extended)",
+            "customize_ui" to "Customize Your UI",
+            "ui_style" to "Interface Style",
+            "accent_color" to "Accent Color",
+            "corner_style" to "Corner Roundness",
+            "layout_density" to "Layout Density",
+            "apple_glass" to "Apple Glass"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -124,7 +130,13 @@ object StringsCatalog {
             "second_monitor" to "شاشة ثانية",
             "mirror_mode" to "عكس الشاشة",
             "send_window" to "نقل النافذة ←",
-            "open_second_monitor" to "تشغيل كشاشة ثانية (توسيع)"
+            "open_second_monitor" to "تشغيل كشاشة ثانية (توسيع)",
+            "customize_ui" to "تخصيص واجهة المستخدم",
+            "ui_style" to "نمط الواجهة",
+            "accent_color" to "اللون الأساسي",
+            "corner_style" to "استدارة الزوايا",
+            "layout_density" to "كثافة العناصر",
+            "apple_glass" to "زجاج آبل"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",

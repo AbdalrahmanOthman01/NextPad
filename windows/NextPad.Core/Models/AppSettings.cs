@@ -9,6 +9,37 @@ public enum ThemePreference
     Dark
 }
 
+public enum UiStylePreference
+{
+    Classic,
+    AppleGlass,
+    Elevated
+}
+
+public enum UiAccentPreference
+{
+    CobaltBlue,
+    AppleIndigo,
+    EmeraldMint,
+    RoseCoral,
+    AmberGold,
+    VioletOrchid
+}
+
+public enum UiCornerPreference
+{
+    Sharp,
+    Balanced,
+    Pill
+}
+
+public enum UiDensityPreference
+{
+    Compact,
+    Comfortable,
+    Spacious
+}
+
 public enum TransportModePreference
 {
     Auto,
@@ -78,6 +109,10 @@ public sealed class AppSettings
 {
     public string LanguageCode { get; set; } = "en";
     public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public UiStylePreference UiStyle { get; set; } = UiStylePreference.AppleGlass;
+    public UiAccentPreference Accent { get; set; } = UiAccentPreference.CobaltBlue;
+    public UiCornerPreference CornerStyle { get; set; } = UiCornerPreference.Balanced;
+    public UiDensityPreference Density { get; set; } = UiDensityPreference.Comfortable;
     public TransportModePreference TransportMode { get; set; } = TransportModePreference.Auto;
     public int TcpPort { get; set; } = 47620;
     public int TargetFps { get; set; } = 60;
