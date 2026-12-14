@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="NEXTPAD — Windows Host"
+        Icon="pack://application:,,,/Assets/NextPad.ico"
         Width="1160" Height="740"
         MinWidth="920" MinHeight="620"
         Background="{DynamicResource AppBackgroundBrush}"
@@ -146,8 +147,13 @@
         <Border Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top" Margin="16,20,16,14">
-                    <TextBlock x:Name="BrandTitleText" Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                    <TextBlock x:Name="BrandSubtitleText" Text="Windows Host v1.0" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/Assets/nextpad-logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="BrandTitleText" Text="NEXTPAD" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="BrandSubtitleText" Text="Windows Host v1.6.2" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
                     <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="10,6" Margin="0,12,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="{DynamicResource WarningBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
@@ -649,11 +655,16 @@
                                 <Button x:Name="OpenGitHubBtn" Style="{StaticResource SecondaryButtonStyle}" Content="GitHub Repository" Click="OpenGitHubBtn_Click"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,14,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                                    <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="AboutVersionBadge" Text="v1.6.1 • MIT License" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
-                                    </Border>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Image Source="pack://application:,,,/Assets/nextpad-logo.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                                            <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="AboutVersionBadge" Text="v1.6.2 • MIT License" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
                                 </StackPanel>
                                 <TextBlock x:Name="AboutSubtitleText" Text="Built together by Abdalrahman Othman &amp; Antigravity — USB-first, 100% offline, open source under the MIT License."
                                            FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
@@ -736,7 +747,10 @@
             <Border Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
                     CornerRadius="16" Padding="28" Width="560" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <StackPanel>
-                    <TextBlock x:Name="OnbTitleText" Text="Welcome to NEXTPAD" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Image Source="pack://application:,,,/Assets/nextpad-logo.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,12,0"/>
+                        <TextBlock x:Name="OnbTitleText" Text="Welcome to NEXTPAD" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
                     <TextBlock x:Name="OnbBodyText" Text="Turn your Android device into a low-latency USB display, drawing tablet, whiteboard, and touchpad." TextWrapping="Wrap" Margin="0,10,0,16" Foreground="{DynamicResource TextSecondaryBrush}"/>
                     <TextBlock x:Name="OnbStep1Text" Text="1. Connect via USB (enable USB Debugging) or join the same local Wi-Fi." TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <TextBlock x:Name="OnbStep2Text" Text="2. Open NextPad on Android and enter the 6-digit Pairing PIN." TextWrapping="Wrap" Margin="0,0,0,8"/>

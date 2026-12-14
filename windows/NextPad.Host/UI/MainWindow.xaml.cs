@@ -179,6 +179,21 @@ public partial class MainWindow : Window
 
     private static System.Drawing.Icon CreateNextPadTrayIcon()
     {
+        try
+        {
+            var uri = new Uri("pack://application:,,,/Assets/NextPad.ico", UriKind.Absolute);
+            var streamInfo = System.Windows.Application.GetResourceStream(uri);
+            if (streamInfo != null)
+            {
+                using var stream = streamInfo.Stream;
+                return new System.Drawing.Icon(stream, new System.Drawing.Size(32, 32));
+            }
+        }
+        catch
+        {
+            // Fall back to programmatically drawn icon if resource cannot be loaded.
+        }
+
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {

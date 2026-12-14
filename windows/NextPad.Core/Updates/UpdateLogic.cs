@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.6.2",
+            Version: "1.6.2",
+            Title: "NEXTPAD v1.6.2 — Official App Icon & Brand Identity",
+            ReleaseNotes: "- Official NEXTPAD glass-panel & stylus app icon integrated across Windows EXE, Window titlebar, System Tray, Sidebar, About & Onboarding\n- Native Android Adaptive Launcher Icon + legacy mipmaps + in-app brand logo across Connect, Onboarding & About\n- Official logo, multi-res favicon & OpenGraph social card deployed to the NEXTPAD website",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 17, 0, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.6.2",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.2/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.6.2/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.6.1",
             Version: "1.6.1",
             Title: "NEXTPAD v1.6.1 — In-App About & Developers Section",

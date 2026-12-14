@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.6.2",
+            version = "1.6.2",
+            title = "NEXTPAD v1.6.2 — Official App Icon & Brand Identity",
+            releaseNotes = "• Official NEXTPAD glass-panel & stylus launcher icon (Android Adaptive Icon + legacy mipmaps) and in-app logo\n• Matching Windows EXE, taskbar, system tray & website icon/logo identity",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.6.2",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.6.2/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.6.1",
             version = "1.6.1",
             title = "NEXTPAD v1.6.1 — In-App About & Developers Section",

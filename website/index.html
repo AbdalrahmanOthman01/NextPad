@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEXTPAD — USB Second Monitor, Graphics Tablet &amp; Touchpad for Windows + Android</title>
   <meta name="description" content="Transform your Android phone or tablet into a low-latency, 100% offline Windows extended second monitor, graphics tablet, whiteboard, and touchpad. Apple Glass UI, Arabic RTL, free &amp; open source." />
-  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:title" content="NEXTPAD — USB Second Monitor, Graphics Tablet &amp; Touchpad" />
+  <meta property="og:description" content="100% offline Windows + Android second monitor, Windows Ink drawing tablet, whiteboard &amp; touchpad with Apple Glass UI." />
+  <meta property="og:image" content="https://abdalrahmanothman01.github.io/NextPad/assets/nextpad-logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:image" content="https://abdalrahmanothman01.github.io/NextPad/assets/nextpad-logo.png" />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="assets/nextpad-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -26,11 +33,7 @@
       <div class="navbar-pill">
         <a href="#top" class="brand" aria-label="NEXTPAD Home">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="22" height="22">
-              <rect x="3" y="6" width="26" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2.6"/>
-              <path d="M10 20 L22 12" stroke="var(--secondary)" stroke-width="2.6" stroke-linecap="round"/>
-              <circle cx="22" cy="12" r="2.2" fill="var(--secondary)"/>
-            </svg>
+            <img src="assets/nextpad-logo.png" alt="" width="36" height="36" class="brand-logo-img" />
           </span>
           <span class="brand-name">NEXTPAD</span>
           <span class="version-pill">v1.6</span>
@@ -507,7 +510,10 @@ cd NextPad
   <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <div class="brand-name">NEXTPAD</div>
+        <div class="footer-brand">
+          <img src="assets/nextpad-logo.png" alt="NEXTPAD Logo" width="32" height="32" class="brand-logo-img" loading="lazy" />
+          <div class="brand-name">NEXTPAD</div>
+        </div>
         <p class="footer-sub" data-i18n="footer_sub">Open-source second monitor, drawing tablet, whiteboard &amp; touchpad for Windows + Android.</p>
       </div>
       <div class="footer-links">

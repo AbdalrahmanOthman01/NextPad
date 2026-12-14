@@ -505,7 +505,19 @@ fun NextPadApp(
                     showOnboarding = false
                     updateSettings(settings.copy(onboardingCompleted = true))
                 },
-                title = { Text(tr("onboarding_title"), fontWeight = FontWeight.Bold) },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.nextpad_logo),
+                            contentDescription = "NEXTPAD Logo",
+                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                        )
+                        Text(tr("onboarding_title"), fontWeight = FontWeight.Bold)
+                    }
+                },
                 text = { Text(tr("onboarding_body")) },
                 confirmButton = {
                     Button(onClick = {
@@ -550,8 +562,20 @@ private fun ConnectScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("NEXTPAD", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text(tr("offline_badge"), fontSize = 13.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.nextpad_logo),
+                contentDescription = "NEXTPAD Logo",
+                modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp))
+            )
+            Column {
+                Text("NEXTPAD", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text(tr("offline_badge"), fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+            }
+        }
 
         // Status Card (Apple Glass / Studio Elevated / Classic)
         NextPadSurfaceCard {
@@ -2173,12 +2197,23 @@ private fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "👥 ${tr("about_title")}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.nextpad_logo),
+                                contentDescription = "NEXTPAD Logo",
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
+                            )
+                            Text(
+                                tr("about_title"),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)

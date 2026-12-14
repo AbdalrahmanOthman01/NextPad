@@ -1,9 +1,13 @@
+<p align="center">
+  <img src="website/assets/nextpad-logo.png" alt="NEXTPAD Logo" width="112" height="112" />
+</p>
+
 # NEXTPAD
 
 **USB-first, 100% Offline Interactive Display, Graphics Tablet, Whiteboard & Touchpad for Windows + Android.**
 
 🌐 **Official Website:** https://abdalrahmanothman01.github.io/NextPad/  
-📦 **Download EXE & APK (v1.0.0):** https://github.com/AbdalrahmanOthman01/NextPad/releases/tag/v1.0.0
+📦 **Download Latest EXE & APK:** https://github.com/AbdalrahmanOthman01/NextPad/releases/latest
 
 NEXTPAD turns your existing Android smartphone or tablet into a low-latency Windows accessory with no cloud accounts, no mandatory internet connection, first-class **Arabic (RTL)** & **English (LTR)** support, and unified **Light & Dark** themes.
 
