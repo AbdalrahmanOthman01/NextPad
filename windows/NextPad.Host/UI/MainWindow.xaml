@@ -310,6 +310,7 @@
                     <Border Style="{StaticResource CardStyle}">
                         <StackPanel>
                             <TextBlock x:Name="StylusSettingsLabel" Text="Stylus &amp; Digital Ink" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                            <CheckBox x:Name="ShowCursorCheck" Content="Show Windows mouse cursor on Android screen" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" Checked="InputSettingsChanged" Unchecked="InputSettingsChanged"/>
                             <CheckBox x:Name="PalmRejectionCheck" Content="Palm Rejection (ignore touch while stylus is in range)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" Checked="InputSettingsChanged" Unchecked="InputSettingsChanged"/>
                             <CheckBox x:Name="GesturesCheck" Content="Enable Multi-Touch Gestures (Pinch, 3-finger, 4-finger)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,14" Checked="InputSettingsChanged" Unchecked="InputSettingsChanged"/>
 

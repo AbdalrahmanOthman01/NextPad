@@ -255,7 +255,9 @@ public sealed class CoreTests
     {
         var defaults = new AppSettings();
         Assert.True(defaults.RunInBackgroundOnClose);
+        Assert.True(defaults.ShowMouseCursor);
         Assert.False(defaults.StartWithWindows);
+        Assert.NotEqual("ShowMouseCursor", LocalizationCatalog.Get("ar", "ShowMouseCursor"));
         Assert.NotEqual("RunInBackground", LocalizationCatalog.Get("en", "RunInBackground"));
         Assert.NotEqual("RunInBackground", LocalizationCatalog.Get("ar", "RunInBackground"));
         Assert.NotEqual("ExitApp", LocalizationCatalog.Get("ar", "ExitApp"));

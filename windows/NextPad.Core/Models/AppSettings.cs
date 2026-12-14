@@ -92,6 +92,7 @@ public sealed class AppSettings
     public bool RunInBackgroundOnClose { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool EnableClipboardSync { get; set; } = true;
+    public bool ShowMouseCursor { get; set; } = true;
     public bool EnablePalmRejection { get; set; } = true;
     public float InputSmoothing { get; set; } = 0.15f;
     public float PointerSensitivity { get; set; } = 1.25f;

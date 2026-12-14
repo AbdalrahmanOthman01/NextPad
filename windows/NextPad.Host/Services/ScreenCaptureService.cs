@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 using NextPad.Core.Protocol;
 using NextPad.Core.Services;
 
@@ -10,6 +11,9 @@ namespace NextPad.Host.Services;
 
 public sealed class ScreenCaptureService
 {
+    private const int CURSOR_SHOWING = 0x00000001;
+    private const uint DI_NORMAL = 0x0003;
+
     private static readonly ImageCodecInfo? JpegEncoder =
         ImageCodecInfo.GetImageEncoders().FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
 
@@ -35,7 +39,7 @@ public sealed class ScreenCaptureService
         }
     }
 
-    public VideoFramePacket? CaptureFrame(int monitorIndex, int maxWidth, int jpegQuality)
+    public VideoFramePacket? CaptureFrame(int monitorIndex, int maxWidth, int jpegQuality, bool includeCursor = true)
     {
         if (_isFrozen && _frozenFrame is not null)
         {
@@ -49,10 +53,14 @@ public sealed class ScreenCaptureService
         if (mon.Width <= 0 || mon.Height <= 0) return null;
 
         var captureSw = Stopwatch.StartNew();
-        using var fullBitmap = new Bitmap(mon.Width, mon.Height, PixelFormat.Format24bppRgb);
+        using var fullBitmap = new Bitmap(mon.Width, mon.Height, PixelFormat.Format32bppPArgb);
         using (var g = Graphics.FromImage(fullBitmap))
         {
             g.CopyFromScreen(mon.Left, mon.Top, 0, 0, new Size(mon.Width, mon.Height), CopyPixelOperation.SourceCopy);
+            if (includeCursor)
+            {
+                DrawSystemCursor(g, mon);
+            }
         }
         captureSw.Stop();
 
@@ -115,4 +123,125 @@ public sealed class ScreenCaptureService
 
         return packet;
     }
+
+    private static void DrawSystemCursor(Graphics g, MonitorInfoDto mon)
+    {
+        var pci = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
+        if (!GetCursorInfo(ref pci) || (pci.flags & CURSOR_SHOWING) == 0 || pci.hCursor == IntPtr.Zero)
+            return;
+
+        var screenX = pci.ptScreenPos.x;
+        var screenY = pci.ptScreenPos.y;
+
+        // Only composite the cursor onto the monitor it currently resides on (handles multi-monitor & negative coords)
+        if (screenX < mon.Left || screenX >= mon.Left + mon.Width ||
+            screenY < mon.Top || screenY >= mon.Top + mon.Height)
+        {
+            return;
+        }
+
+        var localX = screenX - mon.Left;
+        var localY = screenY - mon.Top;
+        var hotX = 0;
+        var hotY = 0;
+
+        if (GetIconInfo(pci.hCursor, out var iconInfo))
+        {
+            try
+            {
+                hotX = iconInfo.xHotspot;
+                hotY = iconInfo.yHotspot;
+            }
+            finally
+            {
+                // Always free GDI bitmaps returned by GetIconInfo to prevent handle leaks at high FPS
+                if (iconInfo.hbmMask != IntPtr.Zero) DeleteObject(iconInfo.hbmMask);
+                if (iconInfo.hbmColor != IntPtr.Zero) DeleteObject(iconInfo.hbmColor);
+            }
+        }
+
+        var drawn = false;
+        var hdc = g.GetHdc();
+        try
+        {
+            drawn = DrawIconEx(hdc, localX - hotX, localY - hotY, pci.hCursor, 0, 0, 0, IntPtr.Zero, DI_NORMAL);
+        }
+        finally
+        {
+            g.ReleaseHdc(hdc);
+        }
+
+        if (!drawn)
+        {
+            DrawFallbackCursor(g, localX, localY);
+        }
+    }
+
+    private static void DrawFallbackCursor(Graphics g, int x, int y)
+    {
+        var prevMode = g.SmoothingMode;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var pts = new[]
+        {
+            new Point(x, y),
+            new Point(x, y + 20),
+            new Point(x + 5, y + 15),
+            new Point(x + 9, y + 23),
+            new Point(x + 12, y + 21),
+            new Point(x + 8, y + 14),
+            new Point(x + 15, y + 14)
+        };
+        using var fill = new SolidBrush(Color.White);
+        using var outline = new Pen(Color.Black, 1.8f);
+        g.FillPolygon(fill, pts);
+        g.DrawPolygon(outline, pts);
+        g.SmoothingMode = prevMode;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int x;
+        public int y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CURSORINFO
+    {
+        public int cbSize;
+        public int flags;
+        public IntPtr hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ICONINFO
+    {
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public IntPtr hbmMask;
+        public IntPtr hbmColor;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorInfo(ref CURSORINFO pci);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO piconinfo);
+
+    [DllImport("user32.dll")]
+    private static extern bool DrawIconEx(
+        IntPtr hdc,
+        int xLeft,
+        int yTop,
+        IntPtr hIcon,
+        int cxWidth,
+        int cyWidth,
+        int istepIfAniCur,
+        IntPtr hbrFlickerFreeDraw,
+        uint diFlags);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
 }

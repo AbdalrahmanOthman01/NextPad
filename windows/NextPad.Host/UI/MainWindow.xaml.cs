@@ -257,6 +257,7 @@ public partial class MainWindow : Window
         SelectComboByTag(FpsCombo, _settings.TargetFps.ToString());
         SelectComboByTag(QualityCombo, _settings.QualityPreset.ToString());
 
+        ShowCursorCheck.IsChecked = _settings.ShowMouseCursor;
         PalmRejectionCheck.IsChecked = _settings.EnablePalmRejection;
         GesturesCheck.IsChecked = _settings.EnableGestures;
         ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
@@ -325,6 +326,7 @@ public partial class MainWindow : Window
         TargetFpsLabel.Text = T("TargetFps");
         QualityPresetLabel.Text = T("QualityPreset");
         StylusSettingsLabel.Text = T("StylusSettings");
+        ShowCursorCheck.Content = T("ShowMouseCursor");
         ToggleOverlayBtn.Content = T("ToggleOverlay");
         ClearOverlayBtn.Content = T("ClearOverlay");
         AddDeckBtn.Content = T("AddShortcut");
@@ -877,6 +879,7 @@ public partial class MainWindow : Window
     private void InputSettingsChanged(object sender, RoutedEventArgs e)
     {
         if (_isInitializing) return;
+        _settings.ShowMouseCursor = ShowCursorCheck.IsChecked == true;
         _settings.EnablePalmRejection = PalmRejectionCheck.IsChecked == true;
         _settings.EnableGestures = GesturesCheck.IsChecked == true;
         SaveSettings();

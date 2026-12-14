@@ -521,7 +521,8 @@ public sealed class TransportServerService : IDisposable
                 var packet = _captureService.CaptureFrame(
                     _settings.SelectedMonitorIndex,
                     _settings.MaxStreamWidth,
-                    _settings.JpegQuality);
+                    _settings.JpegQuality,
+                    _settings.ShowMouseCursor);
 
                 if (packet is not null)
                 {
