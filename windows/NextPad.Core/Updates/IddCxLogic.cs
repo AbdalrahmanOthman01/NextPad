@@ -9,6 +9,16 @@ public sealed record IddCxReleaseAsset(
     long SizeBytes
 );
 
+public sealed record VddDeviceInfo(
+    string InstanceId,
+    string Description,
+    string Manufacturer,
+    string Status
+)
+{
+    public bool IsEnabled => Status.Equals("Started", StringComparison.OrdinalIgnoreCase);
+}
+
 public static class IddCxLogic
 {
     public const string VirtualDriversLatestReleaseApi =
@@ -61,7 +71,84 @@ public static class IddCxLogic
         if (string.IsNullOrWhiteSpace(pnpUtilOutput)) return false;
         return pnpUtilOutput.Contains("nextpadidd", StringComparison.OrdinalIgnoreCase) ||
                pnpUtilOutput.Contains("mttvdd", StringComparison.OrdinalIgnoreCase) ||
+               pnpUtilOutput.Contains("mikethetech", StringComparison.OrdinalIgnoreCase) ||
                pnpUtilOutput.Contains("iddsample", StringComparison.OrdinalIgnoreCase) ||
                pnpUtilOutput.Contains("virtualdisplaydriver", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Parses `pnputil /enum-devices /class Display` output and locates the Virtual Display Driver by MTT
+    /// (MikeTheTech / MttVDD) or NextPadIdd device node. Strictly ignores physical GPUs (NVIDIA/Intel/AMD)
+    /// and unrelated display adapters.
+    /// </summary>
+    public static VddDeviceInfo? FindMttVddDevice(string pnpEnumDevicesOutput)
+    {
+        if (string.IsNullOrWhiteSpace(pnpEnumDevicesOutput)) return null;
+
+        string? instanceId = null;
+        string description = string.Empty;
+        string manufacturer = string.Empty;
+        string status = string.Empty;
+
+        VddDeviceInfo? CheckCurrent()
+        {
+            if (string.IsNullOrWhiteSpace(instanceId)) return null;
+            var isMttOrNextPad =
+                manufacturer.Contains("MikeTheTech", StringComparison.OrdinalIgnoreCase) ||
+                manufacturer.Equals("MTT", StringComparison.OrdinalIgnoreCase) ||
+                description.Contains("Virtual Display Driver", StringComparison.OrdinalIgnoreCase) ||
+                description.Contains("MttVDD", StringComparison.OrdinalIgnoreCase) ||
+                description.Contains("NextPadIdd", StringComparison.OrdinalIgnoreCase) ||
+                instanceId.Contains("MTTVDD", StringComparison.OrdinalIgnoreCase) ||
+                instanceId.Contains("NEXTPADIDD", StringComparison.OrdinalIgnoreCase);
+
+            return isMttOrNextPad
+                ? new VddDeviceInfo(instanceId, description, manufacturer, status)
+                : null;
+        }
+
+        foreach (var rawLine in pnpEnumDevicesOutput.Split(['\r', '\n']))
+        {
+            var line = rawLine.Trim();
+            if (line.Length == 0)
+            {
+                var found = CheckCurrent();
+                if (found is not null) return found;
+                instanceId = null;
+                description = string.Empty;
+                manufacturer = string.Empty;
+                status = string.Empty;
+                continue;
+            }
+
+            var colon = line.IndexOf(':');
+            if (colon < 0) continue;
+            var key = line[..colon].Trim();
+            var value = line[(colon + 1)..].Trim();
+
+            if (key.Equals("Instance ID", StringComparison.OrdinalIgnoreCase))
+            {
+                var found = CheckCurrent();
+                if (found is not null) return found;
+                instanceId = value;
+                description = string.Empty;
+                manufacturer = string.Empty;
+                status = string.Empty;
+            }
+            else if (key.Equals("Device Description", StringComparison.OrdinalIgnoreCase))
+            {
+                description = value;
+            }
+            else if (key.Equals("Manufacturer Name", StringComparison.OrdinalIgnoreCase))
+            {
+                manufacturer = value;
+            }
+            else if (key.Equals("Status", StringComparison.OrdinalIgnoreCase))
+            {
+                status = value;
+            }
+        }
+
+        return CheckCurrent();
     }
 }

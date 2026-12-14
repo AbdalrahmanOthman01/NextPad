@@ -124,6 +124,7 @@ public sealed class AppSettings
     public bool OnboardingCompleted { get; set; } = false;
     public bool AutoCheckUpdates { get; set; } = true;
     public bool AutoInstallIddCxOnStartup { get; set; } = true;
+    public bool AutoManageVddLifecycle { get; set; } = true;
     public bool RunInBackgroundOnClose { get; set; } = true;
     public bool StartWithWindows { get; set; } = false;
     public bool EnableClipboardSync { get; set; } = true;

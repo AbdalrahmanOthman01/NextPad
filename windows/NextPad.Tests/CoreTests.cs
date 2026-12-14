@@ -248,6 +248,39 @@ public sealed class CoreTests
         Assert.True(IddCxLogic.DetectIddCxInPnpOutput("Original Name : mttvdd.inf"));
         Assert.True(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nextpadidd.inf"));
         Assert.False(IddCxLogic.DetectIddCxInPnpOutput("Original Name : nv_dispi.inf"));
+
+        const string pnpDevicesStarted = """
+        Microsoft PnP Utility
+
+        Instance ID:                PCI\VEN_10DE&DEV_28E1\4&15fa3395&0&0008
+        Device Description:         NVIDIA GeForce RTX 4050 Laptop GPU
+        Manufacturer Name:          NVIDIA
+        Status:                     Started
+
+        Instance ID:                ROOT\DISPLAY\0000
+        Device Description:         Virtual Display Driver
+        Class Name:                 Display
+        Manufacturer Name:          MikeTheTech
+        Status:                     Started
+        Driver Name:                oem323.inf
+        """;
+
+        var startedDev = IddCxLogic.FindMttVddDevice(pnpDevicesStarted);
+        Assert.NotNull(startedDev);
+        Assert.Equal(@"ROOT\DISPLAY\0000", startedDev!.InstanceId);
+        Assert.True(startedDev.IsEnabled);
+
+        var disabledDev = IddCxLogic.FindMttVddDevice(pnpDevicesStarted.Replace("Status:                     Started", "Status:                     Disabled"));
+        Assert.NotNull(disabledDev);
+        Assert.False(disabledDev!.IsEnabled);
+
+        const string onlyPhysicalGpus = """
+        Instance ID:                PCI\VEN_8086&DEV_A7A8\3&11583659&0&10
+        Device Description:         Intel(R) UHD Graphics
+        Manufacturer Name:          Intel Corporation
+        Status:                     Started
+        """;
+        Assert.Null(IddCxLogic.FindMttVddDevice(onlyPhysicalGpus));
     }
 
     [Fact]

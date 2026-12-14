@@ -138,6 +138,18 @@ public static class UpdateLogic
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
         new(
+            TagName: "v1.7.0",
+            Version: "1.7.0",
+            Title: "NEXTPAD v1.7.0 — Auto MTT Virtual Display Lifecycle & Smart Android Auto-Rotation",
+            ReleaseNotes: "- Windows Host now automatically enables Virtual Display Driver by MTT (MikeTheTech) on startup and cleanly disables it when NEXTPAD exits (no ghost virtual screen left behind!)\n- Added manual Enable/Disable VDD toggle in Display tab and Auto-Manage VDD Lifecycle setting\n- Android Client includes smart connected auto-rotation (Auto Landscape + Free 360° Sensor), 1-tap Rotate button, keep-screen-awake, and aspect-accurate touch/stylus mapping\n- Automatic cleanup of old update backup files (.bak)",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 18, 25, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.7.0",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.0/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.0/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
+        new(
             TagName: "v1.6.2",
             Version: "1.6.2",
             Title: "NEXTPAD v1.6.2 — Official App Icon & Brand Identity",

@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private ToolStripMenuItem? _trayStatusItem;
     private ToolStripMenuItem? _trayToggleHostItem;
     private bool _allowExplicitExit;
+    private bool _cleanupDone;
     private bool _trayHintShown;
     private bool _servicesInitialized;
     private readonly bool _startMinimized;
@@ -127,6 +128,7 @@ public partial class MainWindow : Window
         if (_servicesInitialized) return;
         _servicesInitialized = true;
 
+        _updateService.CleanupStaleBackup();
         _transportServer.Start();
         PairingPinValue.Text = _transportServer.CurrentPin;
         UpdateHostEndpoints();
@@ -139,8 +141,7 @@ public partial class MainWindow : Window
 
         if (_settings.AutoCheckUpdates)
             _ = CheckForUpdatesAsync(silentIfUpToDate: true);
-        if (_settings.AutoInstallIddCxOnStartup)
-            _ = EnsureIddCxDriverOnStartupAsync();
+        _ = EnsureIddCxDriverOnStartupAsync();
     }
 
     private void InitializeTrayIcon()
@@ -152,7 +153,7 @@ public partial class MainWindow : Window
         _trayStatusItem = new ToolStripMenuItem("Status: Waiting for Device") { Enabled = false };
         _trayToggleHostItem = new ToolStripMenuItem("Stop Host", null, (_, _) => Dispatcher.Invoke(() => HostToggleButton_Click(this, new RoutedEventArgs())));
         var overlayItem = new ToolStripMenuItem("Toggle Annotation Overlay", null, (_, _) => Dispatcher.Invoke(() => ToggleOverlayBtn_Click(this, new RoutedEventArgs())));
-        var exitItem = new ToolStripMenuItem("Exit NEXTPAD", null, (_, _) => Dispatcher.Invoke(ExitApplicationExplicitly));
+        var exitItem = new ToolStripMenuItem("Exit NEXTPAD", null, (_, _) => Dispatcher.Invoke(() => ExitApplicationExplicitly()));
 
         menu.Items.Add(openItem);
         menu.Items.Add(_trayStatusItem);
@@ -235,15 +236,24 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ExitApplicationExplicitly()
+    public void HandleSystemSessionEnding()
     {
         _allowExplicitExit = true;
         ShutdownAndCleanup();
+    }
+
+    private void ExitApplicationExplicitly(bool isSelfUpdateRestart = false)
+    {
+        _allowExplicitExit = true;
+        ShutdownAndCleanup(skipVddDisable: isSelfUpdateRestart);
         System.Windows.Application.Current.Shutdown();
     }
 
-    private void ShutdownAndCleanup()
+    private void ShutdownAndCleanup(bool skipVddDisable = false)
     {
+        if (_cleanupDone) return;
+        _cleanupDone = true;
+
         _uiTimer.Stop();
         _usbTimer.Stop();
         if (_trayIcon is not null)
@@ -256,6 +266,13 @@ public partial class MainWindow : Window
         _transportServer.Dispose();
         _inputService.Dispose();
         _updateService.Dispose();
+
+        // Automatically close (disable) the MTT Virtual Display Driver when NEXTPAD exits
+        if (_settings.AutoManageVddLifecycle && !skipVddDisable)
+        {
+            _iddCxInstaller.SetVddEnabledSync(enable: false);
+        }
+
         _iddCxInstaller.Dispose();
         SaveSettings();
     }
@@ -285,6 +302,7 @@ public partial class MainWindow : Window
         ClipboardSyncCheck.IsChecked = _settings.EnableClipboardSync;
         AutoCheckUpdatesCheck.IsChecked = _settings.AutoCheckUpdates;
         AutoInstallIddCxCheck.IsChecked = _settings.AutoInstallIddCxOnStartup;
+        AutoManageVddCheck.IsChecked = _settings.AutoManageVddLifecycle;
         RunInBackgroundCheck.IsChecked = _settings.RunInBackgroundOnClose;
         StartWithWindowsCheck.IsChecked = _settings.StartWithWindows;
         UpdateStatusText.Text = $"Installed: v{ProtocolConstants.AppVersion}";
@@ -375,6 +393,7 @@ public partial class MainWindow : Window
         ClipboardSyncCheck.Content = T("ClipboardSync");
         AutoCheckUpdatesCheck.Content = T("AutoCheckUpdates");
         AutoInstallIddCxCheck.Content = T("AutoInstallIddCx");
+        AutoManageVddCheck.Content = T("AutoManageVdd");
         RunInBackgroundCheck.Content = T("RunInBackground");
         StartWithWindowsCheck.Content = T("StartWithWindows");
         ExitAppBtn.Content = T("ExitApp");
@@ -450,15 +469,58 @@ public partial class MainWindow : Window
     private void RefreshDriverStatus()
     {
         var status = _displayService.CheckVirtualDisplayDriver();
-        VddSummaryText.Text = status.DriverInstalled ? "IddCx Driver Ready" : "Not Installed (Mirror Only)";
-        VddDetailStatusText.Text = status.DriverSummary;
-        VddRecommendationText.Text = status.Recommendation;
+        var vddDev = IddCxInstallerService.QueryMttVddDevice();
+
+        if (vddDev is not null)
+        {
+            VddSummaryText.Text = vddDev.IsEnabled ? "MTT VDD Active" : "MTT VDD Closed (Disabled)";
+            VddDetailStatusText.Text = $"{vddDev.Description} ({vddDev.Manufacturer}) — Status: {vddDev.Status} [{vddDev.InstanceId}]";
+            VddRecommendationText.Text = vddDev.IsEnabled
+                ? "Virtual Display Driver by MTT is running and will close automatically when NEXTPAD exits."
+                : "Virtual Display Driver by MTT is installed but currently disabled. Click 'Enable MTT VDD' to open it.";
+            ToggleVddPowerBtn.Visibility = Visibility.Visible;
+            ToggleVddPowerBtn.Content = vddDev.IsEnabled
+                ? LocalizationCatalog.Get(_settings.LanguageCode, "DisableVdd")
+                : LocalizationCatalog.Get(_settings.LanguageCode, "EnableVdd");
+        }
+        else
+        {
+            VddSummaryText.Text = status.DriverInstalled ? "IddCx Driver Ready" : "Not Installed (Mirror Only)";
+            VddDetailStatusText.Text = status.DriverSummary;
+            VddRecommendationText.Text = status.Recommendation;
+            ToggleVddPowerBtn.Visibility = Visibility.Collapsed;
+        }
+
         InstallIddCxBtn.Visibility = status.DriverInstalled ? Visibility.Collapsed : Visibility.Visible;
         UninstallIddCxBtn.Visibility = status.DriverInstalled ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task EnsureIddCxDriverOnStartupAsync()
     {
+        var vddDev = await Task.Run(IddCxInstallerService.QueryMttVddDevice);
+        if (vddDev is not null)
+        {
+            if (!vddDev.IsEnabled && _settings.AutoManageVddLifecycle)
+            {
+                AppendLog("[VDD] Virtual Display Driver by MTT is disabled — enabling automatically on startup...");
+                VddSummaryText.Text = "Opening MTT VDD...";
+                var res = await _iddCxInstaller.SetVddEnabledAsync(enable: true);
+                AppendLog($"[VDD] {res.Message}");
+                if (res.Succeeded)
+                {
+                    await Task.Delay(700);
+                }
+                RefreshDriverStatus();
+                RefreshMonitors();
+                return;
+            }
+
+            AppendLog($"[VDD] Virtual Display Driver by MTT detected ({vddDev.Status}).");
+            return;
+        }
+
+        if (!_settings.AutoInstallIddCxOnStartup) return;
+
         var status = _displayService.CheckVirtualDisplayDriver();
         if (status.DriverInstalled)
         {
@@ -468,6 +530,30 @@ public partial class MainWindow : Window
 
         AppendLog("[IddCx] Driver not installed — starting automatic IddCx setup...");
         await RunIddCxInstallAsync();
+    }
+
+    private async void ToggleVddPowerBtn_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleVddPowerBtn.IsEnabled = false;
+        try
+        {
+            var dev = await Task.Run(IddCxInstallerService.QueryMttVddDevice);
+            if (dev is null) return;
+            var targetEnable = !dev.IsEnabled;
+            VddSummaryText.Text = targetEnable ? "Opening MTT VDD..." : "Closing MTT VDD...";
+            var result = await _iddCxInstaller.SetVddEnabledAsync(targetEnable);
+            AppendLog($"[VDD] {result.Message}");
+            if (result.Succeeded)
+            {
+                await Task.Delay(700);
+            }
+            RefreshDriverStatus();
+            RefreshMonitors();
+        }
+        finally
+        {
+            ToggleVddPowerBtn.IsEnabled = true;
+        }
     }
 
     private async Task RunIddCxInstallAsync()
@@ -1180,6 +1266,7 @@ public partial class MainWindow : Window
         _settings.EnableClipboardSync = ClipboardSyncCheck.IsChecked == true;
         _settings.AutoCheckUpdates = AutoCheckUpdatesCheck.IsChecked == true;
         _settings.AutoInstallIddCxOnStartup = AutoInstallIddCxCheck.IsChecked == true;
+        _settings.AutoManageVddLifecycle = AutoManageVddCheck.IsChecked == true;
         _settings.RunInBackgroundOnClose = RunInBackgroundCheck.IsChecked == true;
         var startWithWin = StartWithWindowsCheck.IsChecked == true;
         if (_settings.StartWithWindows != startWithWin)
@@ -1276,7 +1363,7 @@ public partial class MainWindow : Window
             var stagedExe = await _updateService.DownloadAndStageUpdateAsync(release, progress);
             UpdateStatusText.Text = "Applying update and restarting NEXTPAD...";
             _updateService.LaunchSelfUpdaterAndPrepareExit(stagedExe);
-            ExitApplicationExplicitly();
+            ExitApplicationExplicitly(isSelfUpdateRestart: true);
         }
         catch (Exception ex)
         {

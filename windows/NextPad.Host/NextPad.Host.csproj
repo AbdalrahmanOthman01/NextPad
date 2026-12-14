@@ -9,7 +9,7 @@
     <AssemblyName>NextPad</AssemblyName>
     <RootNamespace>NextPad.Host</RootNamespace>
     <ApplicationIcon>Assets\NextPad.ico</ApplicationIcon>
-    <Version>1.6.2</Version>
+    <Version>1.7.0</Version>
     <Authors>AbdalrahmanOthman01</Authors>
     <Product>NEXTPAD</Product>
     <Description>USB-connected Interactive Display, Graphics Tablet, and Touchpad Host for Windows</Description>

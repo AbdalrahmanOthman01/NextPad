@@ -171,5 +171,24 @@ public sealed class UpdateService : IDisposable
         Process.Start(psi);
     }
 
+    public void CleanupStaleBackup()
+    {
+        try
+        {
+            var currentExePath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(currentExePath)) return;
+            var bakPath = currentExePath + ".bak";
+            if (File.Exists(bakPath))
+            {
+                File.Delete(bakPath);
+                _log($"[Updates] Removed old update backup: {Path.GetFileName(bakPath)}");
+            }
+        }
+        catch
+        {
+            // Ignore if locked or permissions prevent deletion
+        }
+    }
+
     public void Dispose() => _http.Dispose();
 }

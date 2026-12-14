@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Text;
 using NextPad.Core.Protocol;
 using NextPad.Core.Updates;
@@ -192,6 +193,145 @@ public sealed class IddCxInstallerService : IDisposable
         catch (Exception ex)
         {
             return new IddCxInstallResult(false, $"Uninstall error: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Returns true if the current NextPad.exe process already holds Windows Administrator privileges.
+    /// </summary>
+    public static bool IsRunningAsAdministrator()
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            var principal = new WindowsPrincipal(identity);
+            return principal.IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Queries Windows PnP display devices (works without elevation) and returns the Virtual Display Driver
+    /// by MTT (MikeTheTech) device node if installed.
+    /// </summary>
+    public static VddDeviceInfo? QueryMttVddDevice()
+    {
+        try
+        {
+            var output = RunProcessCapture("pnputil.exe", "/enum-devices /class Display");
+            return IddCxLogic.FindMttVddDevice(output);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Enables or disables the installed Virtual Display Driver by MTT asynchronously.
+    /// Runs silently in-process if already elevated, or elevates via `--enable-vdd` / `--disable-vdd` ONLY
+    /// when a state change is actually needed.
+    /// </summary>
+    public Task<IddCxInstallResult> SetVddEnabledAsync(bool enable, CancellationToken ct = default)
+        => Task.Run(() => SetVddEnabledSync(enable), ct);
+
+    /// <summary>
+    /// Synchronous variant used on startup & clean application shutdown so the MTT Virtual Display Driver
+    /// finishes disabling before NextPad.exe exits.
+    /// </summary>
+    public IddCxInstallResult SetVddEnabledSync(bool enable)
+    {
+        var dev = QueryMttVddDevice();
+        if (dev is null)
+            return new IddCxInstallResult(false, "Virtual Display Driver by MTT is not installed.");
+
+        if (enable && dev.IsEnabled)
+            return new IddCxInstallResult(true, $"Virtual Display Driver ({dev.InstanceId}) is already active.");
+
+        if (!enable && !dev.IsEnabled)
+            return new IddCxInstallResult(true, $"Virtual Display Driver ({dev.InstanceId}) is already disabled.");
+
+        var verbLabel = enable ? "enable" : "disable";
+        try
+        {
+            int exitCode;
+            if (IsRunningAsAdministrator())
+            {
+                exitCode = RunElevatedSetVddState(enable);
+            }
+            else
+            {
+                var exePath = Environment.ProcessPath;
+                if (string.IsNullOrWhiteSpace(exePath))
+                    return new IddCxInstallResult(false, "Cannot locate NextPad.exe path.");
+
+                var psi = new ProcessStartInfo
+                {
+                    FileName = exePath,
+                    Arguments = enable ? "--enable-vdd" : "--disable-vdd",
+                    UseShellExecute = true,
+                    Verb = "runas"
+                };
+
+                using var proc = Process.Start(psi);
+                if (proc is null)
+                    return new IddCxInstallResult(false, $"Failed to launch elevated helper to {verbLabel} MTT VDD.");
+
+                proc.WaitForExit(12000);
+                exitCode = proc.HasExited ? proc.ExitCode : -1;
+            }
+
+            if (exitCode == 0 || exitCode == 3010)
+            {
+                var msg = enable
+                    ? "Virtual Display Driver by MTT enabled and ready."
+                    : "Virtual Display Driver by MTT disabled cleanly.";
+                _log($"[VDD] {msg}");
+                return new IddCxInstallResult(true, msg);
+            }
+
+            var err = $"Could not {verbLabel} Virtual Display Driver by MTT (exit code {exitCode}).";
+            _log($"[VDD] {err}");
+            return new IddCxInstallResult(false, err);
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            var msg = $"Administrator (UAC) approval canceled — Virtual Display Driver was not {verbLabel}d.";
+            _log($"[VDD] {msg}");
+            return new IddCxInstallResult(false, msg);
+        }
+        catch (Exception ex)
+        {
+            var msg = $"Failed to {verbLabel} MTT Virtual Display Driver: {ex.Message}";
+            _log($"[VDD] {msg}");
+            return new IddCxInstallResult(false, msg);
+        }
+    }
+
+    /// <summary>
+    /// Runs inside the elevated `--enable-vdd` or `--disable-vdd` helper process (or directly when elevated).
+    /// Uses official Windows `pnputil.exe /enable-device` and `/disable-device` strictly targeting the
+    /// MikeTheTech / NextPadIdd virtual display Instance ID.
+    /// </summary>
+    public static int RunElevatedSetVddState(bool enable)
+    {
+        try
+        {
+            var dev = QueryMttVddDevice();
+            if (dev is null) return 2;
+            if (enable && dev.IsEnabled) return 0;
+            if (!enable && !dev.IsEnabled) return 0;
+
+            var flag = enable ? "/enable-device" : "/disable-device";
+            var exitCode = RunProcess("pnputil.exe", $"{flag} \"{dev.InstanceId}\"");
+            return exitCode == 3010 ? 0 : exitCode;
+        }
+        catch
+        {
+            return 1;
         }
     }
 

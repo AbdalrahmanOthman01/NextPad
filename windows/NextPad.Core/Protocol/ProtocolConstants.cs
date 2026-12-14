@@ -9,7 +9,7 @@ public static class ProtocolConstants
     public const int DefaultTcpPort = 47620;
     public const int DefaultUdpDiscoveryPort = 47621;
     public const string DiscoveryMagic = "NEXTPAD_DISCOVER_V1";
-    public const string AppVersion = "1.6.2";
+    public const string AppVersion = "1.7.0";
 }
 
 public enum MessageType : byte

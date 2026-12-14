@@ -151,7 +151,7 @@
                         <Image Source="pack://application:,,,/Assets/nextpad-logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0" VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="BrandTitleText" Text="NEXTPAD" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock x:Name="BrandSubtitleText" Text="Windows Host v1.6.2" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="BrandSubtitleText" Text="Windows Host v1.7.0" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                         </StackPanel>
                     </StackPanel>
                     <Border Background="{DynamicResource SurfaceAltBrush}" CornerRadius="8" Padding="10,6" Margin="0,12,0,0">
@@ -352,12 +352,13 @@
                             <TextBlock Text="Windows Virtual Display Driver (IddCx)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
                             <TextBlock x:Name="VddDetailStatusText" Text="Checking driver status..." FontSize="13" TextWrapping="Wrap"/>
                             <TextBlock x:Name="VddRecommendationText" Text="" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,12" TextWrapping="Wrap"/>
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="InstallIddCxBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Install IddCx Driver" Click="InstallIddCxBtn_Click" Margin="0,0,10,0"/>
-                                <Button x:Name="UninstallIddCxBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Uninstall IddCx Driver" Click="UninstallIddCxBtn_Click" Margin="0,0,10,0"/>
-                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check Driver" Click="RecheckDriverBtn_Click" Margin="0,0,10,0"/>
-                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Windows Display Settings" Click="OpenDisplaySettingsBtn_Click"/>
-                            </StackPanel>
+                            <WrapPanel Orientation="Horizontal">
+                                <Button x:Name="ToggleVddPowerBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Disable MTT VDD" Click="ToggleVddPowerBtn_Click" Visibility="Collapsed" Margin="0,0,10,8"/>
+                                <Button x:Name="InstallIddCxBtn" Style="{StaticResource PrimaryButtonStyle}" Content="Install IddCx Driver" Click="InstallIddCxBtn_Click" Margin="0,0,10,8"/>
+                                <Button x:Name="UninstallIddCxBtn" Style="{StaticResource SecondaryButtonStyle}" Content="Uninstall IddCx Driver" Click="UninstallIddCxBtn_Click" Margin="0,0,10,8"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Re-check Driver" Click="RecheckDriverBtn_Click" Margin="0,0,10,8"/>
+                                <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Windows Display Settings" Click="OpenDisplaySettingsBtn_Click" Margin="0,0,0,8"/>
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -572,6 +573,7 @@
                             <CheckBox x:Name="ClipboardSyncCheck" Content="Offline Clipboard Sync" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
                             <CheckBox x:Name="AutoCheckUpdatesCheck" Content="Check GitHub for updates on startup (when online)" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
                             <CheckBox x:Name="AutoInstallIddCxCheck" Content="Automatically check &amp; install IddCx Virtual Display Driver on startup" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
+                            <CheckBox x:Name="AutoManageVddCheck" Content="Auto-open Virtual Display Driver (MTT) on start &amp; close it when exiting" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
                             <CheckBox x:Name="RunInBackgroundCheck" Content="Keep running in System Tray when window is closed" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
                             <CheckBox x:Name="StartWithWindowsCheck" Content="Start minimized in background with Windows" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,16" Checked="SettingsToggleChanged" Unchecked="SettingsToggleChanged"/>
 
@@ -661,7 +663,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="NEXTPAD" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"/>
                                             <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="999" Padding="10,3" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock x:Name="AboutVersionBadge" Text="v1.6.2 • MIT License" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                                                <TextBlock x:Name="AboutVersionBadge" Text="v1.7.0 • MIT License" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
                                             </Border>
                                         </StackPanel>
                                     </StackPanel>

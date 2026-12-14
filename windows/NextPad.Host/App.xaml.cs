@@ -33,6 +33,20 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        if (e.Args.Length >= 1 && e.Args[0].Equals("--enable-vdd", StringComparison.OrdinalIgnoreCase))
+        {
+            var code = IddCxInstallerService.RunElevatedSetVddState(enable: true);
+            Shutdown(code);
+            return;
+        }
+
+        if (e.Args.Length >= 1 && e.Args[0].Equals("--disable-vdd", StringComparison.OrdinalIgnoreCase))
+        {
+            var code = IddCxInstallerService.RunElevatedSetVddState(enable: false);
+            Shutdown(code);
+            return;
+        }
+
         // Single-instance guard: if NEXTPAD is already running in the System Tray, wake it up instead of opening a duplicate
         _instanceMutex = new Mutex(initiallyOwned: true, name: SingleInstanceMutexName, out var createdNew);
         if (!createdNew)
@@ -57,6 +71,7 @@ public partial class App : System.Windows.Application
         var mainWindow = new MainWindow(startMinimized);
         MainWindow = mainWindow;
 
+        SessionEnding += (_, _) => mainWindow.HandleSystemSessionEnding();
         StartShowSignalListener(mainWindow);
 
         if (!startMinimized)

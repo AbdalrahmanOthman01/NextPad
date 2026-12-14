@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.7.0",
+            version = "1.7.0",
+            title = "NEXTPAD v1.7.0 — Auto MTT Virtual Display Lifecycle & Smart Auto-Rotation",
+            releaseNotes = "• Windows Host automatically opens Virtual Display Driver by MTT on start & closes it when exiting\n• Android smart connected auto-rotation (Auto Landscape + Free 360° Sensor), 1-tap Rotate button, keep-screen-awake & aspect-accurate touch mapping\n• Official glass & stylus app icon, About & Developers section, and Apple Glass UI Customizer",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.7.0",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.7.0/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.6.3",
             version = "1.6.3",
             title = "NEXTPAD v1.6.3 — Smart Auto-Rotation & Connected Landscape Mode",
