@@ -8,6 +8,12 @@ import java.util.UUID
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class TransportMode { AUTO, USB_ONLY, WIFI_ONLY }
+enum class ScreenOrientationMode(val label: String) {
+    AUTO_LANDSCAPE("Auto Landscape"),
+    FREE_ROTATE("Free 360°"),
+    LANDSCAPE("Landscape"),
+    PORTRAIT("Portrait")
+}
 enum class UiStyle { CLASSIC, APPLE_GLASS, ELEVATED }
 enum class UiAccent(val darkColor: Long, val lightColor: Long, val label: String) {
     COBALT_BLUE(0xFF3B82F6, 0xFF2563EB, "Blue"),
@@ -72,6 +78,7 @@ data class ClientSettings(
     val onboardingCompleted: Boolean = false,
     val autoCheckUpdates: Boolean = true,
     val runInBackground: Boolean = true,
+    val orientationMode: ScreenOrientationMode = ScreenOrientationMode.AUTO_LANDSCAPE,
     val deviceId: String = UUID.randomUUID().toString().take(12),
     val savedToken: String = ""
 )
@@ -109,6 +116,9 @@ class SettingsRepository(context: Context) {
             onboardingCompleted = prefs.getBoolean("onboardingCompleted", false),
             autoCheckUpdates = prefs.getBoolean("autoCheckUpdates", true),
             runInBackground = prefs.getBoolean("runInBackground", true),
+            orientationMode = runCatching {
+                ScreenOrientationMode.valueOf(prefs.getString("orientationMode", "AUTO_LANDSCAPE")!!)
+            }.getOrDefault(ScreenOrientationMode.AUTO_LANDSCAPE),
             deviceId = devId,
             savedToken = prefs.getString("savedToken", "") ?: ""
         )
@@ -133,6 +143,7 @@ class SettingsRepository(context: Context) {
             .putBoolean("onboardingCompleted", s.onboardingCompleted)
             .putBoolean("autoCheckUpdates", s.autoCheckUpdates)
             .putBoolean("runInBackground", s.runInBackground)
+            .putString("orientationMode", s.orientationMode.name)
             .putString("deviceId", s.deviceId)
             .putString("savedToken", s.savedToken)
             .apply()

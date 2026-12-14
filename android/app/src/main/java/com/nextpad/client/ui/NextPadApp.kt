@@ -2,6 +2,7 @@ package com.nextpad.client.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.view.MotionEvent
 import android.widget.Toast
@@ -108,6 +109,7 @@ import com.nextpad.client.model.ClientSettings
 import com.nextpad.client.model.DeckButton
 import com.nextpad.client.model.DrawTool
 import com.nextpad.client.model.DrawingStroke
+import com.nextpad.client.model.ScreenOrientationMode
 import com.nextpad.client.model.SettingsRepository
 import com.nextpad.client.model.StringsCatalog
 import com.nextpad.client.model.StrokePoint
@@ -145,7 +147,9 @@ private enum class NavTab { CONNECT, DISPLAY, DRAWING, TOUCHPAD, CONTROLS, SETTI
 @Composable
 fun NextPadApp(
     context: Context,
-    onImmersiveModeChanged: (Boolean) -> Unit = {}
+    onImmersiveModeChanged: (Boolean) -> Unit = {},
+    onOrientationChanged: (Int) -> Unit = {},
+    onKeepScreenOnChanged: (Boolean) -> Unit = {}
 ) {
     val repo = remember { SettingsRepository(context) }
     val updater = remember { AppUpdater(context) }
@@ -235,6 +239,31 @@ fun NextPadApp(
 
     val connState by client.state.collectAsState()
     val telemetry by client.telemetry.collectAsState()
+
+    // Smart connected-screen rotation + keep-awake:
+    // Automatically rotates to Sensor Landscape on connected Display (left/right USB) and unlocks
+    // full 360° sensor rotation across connected tabs even when Android's system auto-rotate is off.
+    LaunchedEffect(connState, selectedTab, isFullDisplay, settings.orientationMode) {
+        val isConnected = connState == ConnectionState.CONNECTED
+        onKeepScreenOnChanged(isConnected)
+        val requested = when (settings.orientationMode) {
+            ScreenOrientationMode.AUTO_LANDSCAPE -> when {
+                isConnected && (selectedTab == NavTab.DISPLAY || isFullDisplay) ->
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                isConnected ->
+                    ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                else ->
+                    ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            ScreenOrientationMode.FREE_ROTATE ->
+                ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            ScreenOrientationMode.LANDSCAPE ->
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            ScreenOrientationMode.PORTRAIT ->
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        }
+        onOrientationChanged(requested)
+    }
     val latestFrame by client.latestFrame.collectAsState()
     val discoveredHosts by client.discoveredHosts.collectAsState()
     val monitors by client.monitors.collectAsState()
@@ -368,6 +397,18 @@ fun NextPadApp(
                         deckButtons = deckButtons,
                         isFullDisplay = isFullDisplay,
                         onToggleFullDisplay = { isFullDisplay = !isFullDisplay },
+                        onCycleOrientation = {
+                            val order = ScreenOrientationMode.entries
+                            val next = order[(order.indexOf(settings.orientationMode) + 1) % order.size]
+                            updateSettings(settings.copy(orientationMode = next))
+                            val labelKey = when (next) {
+                                ScreenOrientationMode.AUTO_LANDSCAPE -> "orient_auto_land"
+                                ScreenOrientationMode.FREE_ROTATE -> "orient_free"
+                                ScreenOrientationMode.LANDSCAPE -> "orient_landscape"
+                                ScreenOrientationMode.PORTRAIT -> "orient_portrait"
+                            }
+                            Toast.makeText(context, "🔄 ${tr(labelKey)}", Toast.LENGTH_SHORT).show()
+                        },
                         onGoToConnect = {
                             isFullDisplay = false
                             selectedTab = NavTab.CONNECT
@@ -694,6 +735,7 @@ private fun DisplayScreen(
     deckButtons: List<DeckButton>,
     isFullDisplay: Boolean,
     onToggleFullDisplay: () -> Unit,
+    onCycleOrientation: () -> Unit,
     onGoToConnect: () -> Unit,
     tr: (String) -> String
 ) {
@@ -803,6 +845,19 @@ private fun DisplayScreen(
                     }
                 }
                 item {
+                    val rotLabel = when (settings.orientationMode) {
+                        ScreenOrientationMode.AUTO_LANDSCAPE -> tr("orient_auto_land")
+                        ScreenOrientationMode.FREE_ROTATE -> tr("orient_free")
+                        ScreenOrientationMode.LANDSCAPE -> tr("orient_landscape")
+                        ScreenOrientationMode.PORTRAIT -> tr("orient_portrait")
+                    }
+                    FilterChip(
+                        selected = settings.orientationMode != ScreenOrientationMode.PORTRAIT,
+                        onClick = onCycleOrientation,
+                        label = { Text("🔄 $rotLabel", fontSize = 12.sp) }
+                    )
+                }
+                item {
                     FilterChip(
                         selected = annotateMode,
                         onClick = {
@@ -864,8 +919,15 @@ private fun DisplayScreen(
                             return@pointerInteropFilter true
                         }
 
-                        val nx = InputProcessor.clampNormalized(event.x / boxSize.width.toFloat())
-                        val ny = InputProcessor.clampNormalized(event.y / boxSize.height.toFloat())
+                        val (nx, ny) = InputProcessor.mapTouchToFrame(
+                            x = event.x,
+                            y = event.y,
+                            boxWidth = boxSize.width.toFloat(),
+                            boxHeight = boxSize.height.toFloat(),
+                            frameWidth = latestFrame?.width?.toFloat() ?: 0f,
+                            frameHeight = latestFrame?.height?.toFloat() ?: 0f,
+                            fillScreen = fillScreen
+                        )
                         val toolType = event.getToolType(0)
                         val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
                         val isFinger = toolType == MotionEvent.TOOL_TYPE_FINGER
@@ -1177,6 +1239,12 @@ private fun DisplayScreen(
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                         ) {
                             Text("⌨️", color = Color.White, fontSize = 12.sp)
+                        }
+                        TextButton(
+                            onClick = onCycleOrientation,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text("🔄", color = Color.White, fontSize = 12.sp)
                         }
                         TextButton(
                             onClick = onToggleFullDisplay,
@@ -2061,6 +2129,24 @@ private fun SettingsScreen(
                                 selected = settings.targetFps == fps,
                                 onClick = { onSettingsChange(settings.copy(targetFps = fps)) },
                                 label = { Text("${fps}Hz") }
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Text("🔄 ${tr("orientation_mode")}", fontWeight = FontWeight.SemiBold)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ScreenOrientationMode.entries) { mode ->
+                            val labelKey = when (mode) {
+                                ScreenOrientationMode.AUTO_LANDSCAPE -> "orient_auto_land"
+                                ScreenOrientationMode.FREE_ROTATE -> "orient_free"
+                                ScreenOrientationMode.LANDSCAPE -> "orient_landscape"
+                                ScreenOrientationMode.PORTRAIT -> "orient_portrait"
+                            }
+                            FilterChip(
+                                selected = settings.orientationMode == mode,
+                                onClick = { onSettingsChange(settings.copy(orientationMode = mode)) },
+                                label = { Text(tr(labelKey), fontSize = 12.sp) }
                             )
                         }
                     }

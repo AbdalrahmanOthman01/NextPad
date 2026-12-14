@@ -126,6 +126,16 @@ object UpdateLogic {
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
         ReleaseHistoryItem(
+            tagName = "v1.6.3",
+            version = "1.6.3",
+            title = "NEXTPAD v1.6.3 — Smart Auto-Rotation & Connected Landscape Mode",
+            releaseNotes = "• Android app now automatically rotates to Landscape when viewing a connected Windows display (and supports Free 360° Sensor rotation across connected tabs even when system auto-rotate is off)\n• Added 1-tap Rotate button in Display & Full Display toolbars, Screen Rotation selector in Settings, keep-screen-awake while connected, and aspect-ratio-accurate touch/stylus coordinate mapping",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.6.3",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.6.3/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
+        ReleaseHistoryItem(
             tagName = "v1.6.2",
             version = "1.6.2",
             title = "NEXTPAD v1.6.2 — Official App Icon & Brand Identity",

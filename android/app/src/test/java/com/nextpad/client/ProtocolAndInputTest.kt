@@ -164,5 +164,37 @@ class ProtocolAndInputTest {
         assertEquals("عن NEXTPAD والمطورون", StringsCatalog.t("ar", "about_title"))
         assertTrue(StringsCatalog.t("ar", "dev1_role") != "dev1_role")
         assertTrue(StringsCatalog.t("ar", "dev2_role") != "dev2_role")
+        assertEquals("Auto Landscape", StringsCatalog.t("en", "orient_auto_land"))
+        assertEquals("أفقي تلقائي", StringsCatalog.t("ar", "orient_auto_land"))
+    }
+
+    @Test
+    fun inputProcessor_mapTouchToFrame_handlesLandscapeAndPortraitFit() {
+        // 16:9 frame (1920x1080) inside a 20:9 landscape screen (2400x1080) -> side pillarboxes of 240px each
+        val (leftX, midY) = InputProcessor.mapTouchToFrame(
+            x = 240f, y = 540f,
+            boxWidth = 2400f, boxHeight = 1080f,
+            frameWidth = 1920f, frameHeight = 1080f,
+            fillScreen = false
+        )
+        assertEquals(0f, leftX, 0.001f)
+        assertEquals(0.5f, midY, 0.001f)
+
+        val (rightX, _) = InputProcessor.mapTouchToFrame(
+            x = 2160f, y = 540f,
+            boxWidth = 2400f, boxHeight = 1080f,
+            frameWidth = 1920f, frameHeight = 1080f,
+            fillScreen = false
+        )
+        assertEquals(1f, rightX, 0.001f)
+
+        // Fill mode maps across full box width
+        val (fillX, _) = InputProcessor.mapTouchToFrame(
+            x = 1200f, y = 540f,
+            boxWidth = 2400f, boxHeight = 1080f,
+            frameWidth = 1920f, frameHeight = 1080f,
+            fillScreen = true
+        )
+        assertEquals(0.5f, fillX, 0.001f)
     }
 }

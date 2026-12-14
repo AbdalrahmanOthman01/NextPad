@@ -28,4 +28,40 @@ object InputProcessor {
         val tiltY = (tiltDeg * kotlin.math.cos(orientationRad.toDouble())).toFloat().coerceIn(-90f, 90f)
         return tiltX to tiltY
     }
+
+    /**
+     * Maps a touch/stylus point inside the Display container to normalized [0..1] desktop coordinates,
+     * accounting for letterboxing/pillarboxing when [fillScreen] is false (ContentScale.Fit) in both
+     * Portrait and Landscape orientations.
+     */
+    fun mapTouchToFrame(
+        x: Float,
+        y: Float,
+        boxWidth: Float,
+        boxHeight: Float,
+        frameWidth: Float,
+        frameHeight: Float,
+        fillScreen: Boolean
+    ): Pair<Float, Float> {
+        if (boxWidth <= 0f || boxHeight <= 0f) return 0f to 0f
+        if (fillScreen || frameWidth <= 0f || frameHeight <= 0f) {
+            return clampNormalized(x / boxWidth) to clampNormalized(y / boxHeight)
+        }
+        val boxAspect = boxWidth / boxHeight
+        val frameAspect = frameWidth / frameHeight
+        val renderedWidth: Float
+        val renderedHeight: Float
+        if (frameAspect > boxAspect) {
+            renderedWidth = boxWidth
+            renderedHeight = boxWidth / frameAspect
+        } else {
+            renderedHeight = boxHeight
+            renderedWidth = boxHeight * frameAspect
+        }
+        val offsetX = (boxWidth - renderedWidth) * 0.5f
+        val offsetY = (boxHeight - renderedHeight) * 0.5f
+        val nx = clampNormalized((x - offsetX) / renderedWidth.coerceAtLeast(1f))
+        val ny = clampNormalized((y - offsetY) / renderedHeight.coerceAtLeast(1f))
+        return nx to ny
+    }
 }

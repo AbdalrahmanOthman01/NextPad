@@ -81,7 +81,13 @@ object StringsCatalog {
             "dev2_role" to "AI Co-Architect & Software Engineer",
             "dev2_bio" to "Google DeepMind Agentic AI Assistant — co-engineered the NPAD protocol, Windows/Android apps, IddCx virtual display workflow, Apple Glass UI, and website.",
             "open_website" to "Official Website",
-            "open_github" to "GitHub Repo"
+            "open_github" to "GitHub Repo",
+            "orientation_mode" to "Screen Rotation (When Connected)",
+            "rotate_screen" to "Rotate",
+            "orient_auto_land" to "Auto Landscape",
+            "orient_free" to "Free 360°",
+            "orient_landscape" to "Landscape",
+            "orient_portrait" to "Portrait"
         ),
         "ar" to mapOf(
             "nav_connect" to "اتصال",
@@ -152,7 +158,13 @@ object StringsCatalog {
             "dev2_role" to "شريك المعمارية وهندسة البرمجيات (AI)",
             "dev2_bio" to "المساعد الهندسي الذكي من Google DeepMind — شارك في بناء بروتوكول NPAD وتطبيقات ويندوز وأندرويد وتعريف الشاشة الافتراضية وواجهة زجاج آبل والموقع.",
             "open_website" to "الموقع الرسمي",
-            "open_github" to "مستودع GitHub"
+            "open_github" to "مستودع GitHub",
+            "orientation_mode" to "تدوير الشاشة (عند الاتصال)",
+            "rotate_screen" to "تدوير",
+            "orient_auto_land" to "أفقي تلقائي",
+            "orient_free" to "تدوير حر 360°",
+            "orient_landscape" to "أفقي دائم",
+            "orient_portrait" to "عمودي"
         ),
         "fr" to mapOf(
             "nav_connect" to "Connexion",
