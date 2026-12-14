@@ -221,16 +221,37 @@ document.querySelectorAll("[data-accent-choice]").forEach((dot) => {
   dot.addEventListener("click", () => applyAccent(dot.getAttribute("data-accent-choice")));
 });
 
-menuToggle.addEventListener("click", () => {
+function closeMobileMenu() {
+  navLinks.classList.remove("open");
+  menuToggle.setAttribute("aria-expanded", "false");
+}
+
+menuToggle.addEventListener("click", (e) => {
+  e.stopPropagation();
   const open = navLinks.classList.toggle("open");
   menuToggle.setAttribute("aria-expanded", String(open));
 });
 
 navLinks.querySelectorAll("a").forEach((a) => {
-  a.addEventListener("click", () => {
-    navLinks.classList.remove("open");
-    menuToggle.setAttribute("aria-expanded", "false");
-  });
+  a.addEventListener("click", closeMobileMenu);
+});
+
+document.addEventListener("click", (e) => {
+  if (navLinks.classList.contains("open") && !navLinks.contains(e.target) && !menuToggle.contains(e.target)) {
+    closeMobileMenu();
+  }
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && navLinks.classList.contains("open")) {
+    closeMobileMenu();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (window.innerWidth > 1024 && navLinks.classList.contains("open")) {
+    closeMobileMenu();
+  }
 });
 
 // Interactive Hero Preview Tabs
