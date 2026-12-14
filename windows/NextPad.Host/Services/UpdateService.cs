@@ -145,20 +145,47 @@ public sealed class UpdateService : IDisposable
             throw new InvalidOperationException("Cannot locate running NextPad.exe or staged update.");
 
         var pid = Environment.ProcessId;
-        var scriptPath = Path.Combine(Path.GetTempPath(), "NextPadUpdate", "apply-update.ps1");
+        var updateDir = Path.Combine(Path.GetTempPath(), "NextPadUpdate");
+        Directory.CreateDirectory(updateDir);
+        var scriptPath = Path.Combine(updateDir, "apply-update.ps1");
+        var logPath = Path.Combine(updateDir, "update.log");
+        var workDir = Path.GetDirectoryName(currentExePath) ?? AppContext.BaseDirectory;
 
         var sb = new StringBuilder();
-        sb.AppendLine("$ErrorActionPreference = 'Stop'");
+        sb.AppendLine("$ErrorActionPreference = 'Continue'");
         sb.AppendLine($"$targetPid = {pid}");
         sb.AppendLine($"$currentExe = '{currentExePath.Replace("'", "''")}'");
         sb.AppendLine($"$stagedExe = '{stagedExePath.Replace("'", "''")}'");
-        sb.AppendLine("for ($i = 0; $i -lt 40; $i++) {");
+        sb.AppendLine($"$workDir = '{workDir.Replace("'", "''")}'");
+        sb.AppendLine($"$logFile = '{logPath.Replace("'", "''")}'");
+        sb.AppendLine("function Log($m) { Add-Content -Path $logFile -Value \"$(Get-Date -Format 's') $m\" -ErrorAction SilentlyContinue }");
+        sb.AppendLine("Log \"Starting update replacement for PID $targetPid -> $currentExe\"");
+        sb.AppendLine("# Wait up to 20 seconds for the running NextPad.exe process to exit completely");
+        sb.AppendLine("for ($i = 0; $i -lt 80; $i++) {");
         sb.AppendLine("  if (-not (Get-Process -Id $targetPid -ErrorAction SilentlyContinue)) { break }");
         sb.AppendLine("  Start-Sleep -Milliseconds 250");
         sb.AppendLine("}");
-        sb.AppendLine("Copy-Item -Path $currentExe -Destination ($currentExe + '.bak') -Force -ErrorAction SilentlyContinue");
-        sb.AppendLine("Copy-Item -Path $stagedExe -Destination $currentExe -Force");
-        sb.AppendLine("Start-Process -FilePath $currentExe");
+        sb.AppendLine("Start-Sleep -Milliseconds 400");
+        sb.AppendLine("# Retry file replacement up to 24 times (handles Windows Defender / single-file extraction lock)");
+        sb.AppendLine("$replaced = $false");
+        sb.AppendLine("for ($attempt = 1; $attempt -le 24; $attempt++) {");
+        sb.AppendLine("  try {");
+        sb.AppendLine("    Copy-Item -Path $stagedExe -Destination $currentExe -Force -ErrorAction Stop");
+        sb.AppendLine("    $replaced = $true");
+        sb.AppendLine("    Log \"Replaced NextPad.exe on attempt $attempt\"");
+        sb.AppendLine("    break");
+        sb.AppendLine("  } catch {");
+        sb.AppendLine("    Log \"Attempt $attempt locked: $($_.Exception.Message)\"");
+        sb.AppendLine("    Start-Sleep -Milliseconds 500");
+        sb.AppendLine("  }");
+        sb.AppendLine("}");
+        sb.AppendLine("if ($replaced) {");
+        sb.AppendLine("  Remove-Item -Path ($currentExe + '.bak') -Force -ErrorAction SilentlyContinue");
+        sb.AppendLine("  Remove-Item -Path $stagedExe -Force -ErrorAction SilentlyContinue");
+        sb.AppendLine("} else {");
+        sb.AppendLine("  Log 'Failed to replace NextPad.exe after 24 attempts.'");
+        sb.AppendLine("}");
+        sb.AppendLine("Start-Process -FilePath $currentExe -WorkingDirectory $workDir");
         File.WriteAllText(scriptPath, sb.ToString(), Encoding.UTF8);
 
         var psi = new ProcessStartInfo

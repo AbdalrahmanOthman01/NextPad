@@ -46,7 +46,8 @@ object UpdateLogic {
     private val allowedPrefixes = listOf(
         "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/",
         "https://objects.githubusercontent.com/",
-        "https://release-assets.githubusercontent.com/"
+        "https://release-assets.githubusercontent.com/",
+        "https://github-releases.githubusercontent.com/"
     )
 
     fun normalizeVersion(raw: String?): String {
@@ -125,6 +126,16 @@ object UpdateLogic {
     }
 
     fun defaultOfflineHistory(): List<ReleaseHistoryItem> = listOf(
+        ReleaseHistoryItem(
+            tagName = "v1.7.2",
+            version = "1.7.2",
+            title = "NEXTPAD v1.7.2 — Synchronized Versions & Reliable In-App Updater",
+            releaseNotes = "• Synchronized Windows EXE & Android APK to v1.7.2 (fixes infinite false update prompt)\n• Hardened Windows self-updater with 24-retry lock-safe replacement & automatic cleanup\n• Hardened Android APK installer with full FileProvider roots & instant cached APK install retry",
+            publishedAt = "2026-12-14",
+            htmlUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/tag/v1.7.2",
+            apkUrl = "https://github.com/$REPO_OWNER/$REPO_NAME/releases/download/v1.7.2/NextPad.apk",
+            apkSizeBytes = 0L
+        ),
         ReleaseHistoryItem(
             tagName = "v1.7.1",
             version = "1.7.1",
@@ -329,6 +340,18 @@ class AppUpdater(private val context: Context) {
         val updatesDir = File(baseDir, "updates").apply { mkdirs() }
         val targetFile = File(updatesDir, "NextPad-${release.version}.apk")
         val tempFile = File(updatesDir, "NextPad-${release.version}.apk.part")
+
+        // Reuse already-downloaded valid APK if user was sent to grant "Install unknown apps" permission
+        if (targetFile.exists() && targetFile.length() > 1_000_000L) {
+            val cachedMagic = ByteArray(2)
+            val validCached = runCatching {
+                FileInputStream(targetFile).use { it.read(cachedMagic) == 2 && cachedMagic[0] == 0x50.toByte() && cachedMagic[1] == 0x4B.toByte() }
+            }.getOrDefault(false)
+            if (validCached) {
+                onProgress(1f)
+                return@withContext targetFile
+            }
+        }
 
         var currentUrl = apkUrl!!
         var redirects = 0

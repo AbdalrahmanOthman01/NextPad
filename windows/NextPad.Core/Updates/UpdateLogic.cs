@@ -34,7 +34,8 @@ public static class UpdateLogic
     [
         $"https://github.com/{RepoOwner}/{RepoName}/releases/download/",
         "https://objects.githubusercontent.com/",
-        "https://release-assets.githubusercontent.com/"
+        "https://release-assets.githubusercontent.com/",
+        "https://github-releases.githubusercontent.com/"
     ];
 
     public static string NormalizeVersion(string? raw)
@@ -137,6 +138,18 @@ public static class UpdateLogic
 
     public static List<ReleaseHistoryEntry> DefaultOfflineHistory() =>
     [
+        new(
+            TagName: "v1.7.2",
+            Version: "1.7.2",
+            Title: "NEXTPAD v1.7.2 — Synchronized Versions & Bulletproof Self-Updater",
+            ReleaseNotes: "- Synchronized Windows EXE & Android APK to v1.7.2 (fixes false update loop where v1.7.0 EXE prompted endlessly for v1.7.1)\n- Hardened Windows self-updater with 24-retry lock-safe replacement, automatic cleanup, and diagnostic logging\n- Hardened Android APK updater with broadened FileProvider roots, GitHub CDN redirect trust, and zero-redownload retry after granting Install Unknown Apps permission",
+            PublishedAtUtc: new DateTimeOffset(2026, 12, 14, 19, 5, 0, TimeSpan.Zero),
+            HtmlUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/tag/v1.7.2",
+            WindowsAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.2/NextPad.exe",
+            WindowsAssetSizeBytes: 0,
+            AndroidAssetUrl: $"https://github.com/{RepoOwner}/{RepoName}/releases/download/v1.7.2/NextPad.apk",
+            AndroidAssetSizeBytes: 0
+        ),
         new(
             TagName: "v1.7.0",
             Version: "1.7.0",
